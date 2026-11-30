@@ -8,6 +8,7 @@ lessons:
   - title: "Clean Architecture: Explained and Reviewed"
     repoUrl: "https://github.com/AdrianBailador/clean-architecture-dotnet10"
   - title: "Hexagonal Architecture: The Essentials"
+    repoUrl: "https://github.com/AdrianBailador/hexagonal-architecture-dotnet10"
   - title: "Domain-Centric (Onion) Architecture"
   - title: "MVC: What It Is and How It Works"
   - title: "The MVVM Pattern in 10 Minutes"
@@ -86,11 +87,82 @@ That's the kind of friction Clean Architecture is supposed to contain to one lay
 
 ## 02. Hexagonal Architecture: The Essentials
 
-Hexagonal Architecture (Ports and Adapters) and Clean Architecture are close enough cousins that people use the names interchangeably, and that's mostly fine — both enforce the same inward-pointing dependency rule. The distinct vocabulary Hexagonal brings is useful on its own: **ports** are interfaces that express what the application core needs (a repository, a clock, a payment gateway) — whether you place them in the domain or in an application/use-case layer is a design choice, not a rule — and **adapters** are the concrete implementations that plug into those ports from the outside.
+Hexagonal Architecture (Ports and Adapters) and Clean Architecture overlap quite a bit — both enforce the same inward-pointing dependency rule — but they aren't interchangeable names for the same thing; each carries its own vocabulary and emphasis. The distinct vocabulary Hexagonal brings is useful on its own: **ports** are interfaces that express what the application core needs (a repository, a clock, a payment gateway) — whether you place them in the domain or in an application/use-case layer is a design choice, not a rule — and **adapters** are the concrete implementations that plug into those ports from the outside.
 
 The practical payoff shows up in testing: swap a database adapter for an in-memory one behind the same port, and your domain tests never touch infrastructure. The failure mode to watch for is defining ports that leak infrastructure concepts (an `IRepository` with `IQueryable` in its signature isn't a port, it's EF Core wearing a trench coat).
 
-*Repository: coming soon.*
+**Repository:** [hexagonal-architecture-dotnet10](https://github.com/AdrianBailador/hexagonal-architecture-dotnet10) — a .NET 10 room-booking API: `Core` (domain + ports + use case) sits in the middle, with `Adapters.Persistence` (EF Core), `Adapters.Infrastructure` (clock + notifications), and `Api` (minimal APIs) plugged in from the outside. 18 tests, CI on every push.
+
+### A port with a fuse, not just a name
+
+The line above about `IQueryable` wearing a trench coat isn't just a warning — it's a test in this repo. `IBookingRepository` is an outbound port:
+
+```csharp
+public interface IBookingRepository
+{
+    Task<IReadOnlyList<Booking>> GetByRoomIdAsync(Guid roomId, CancellationToken ct = default);
+    Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task AddAsync(Booking booking, CancellationToken ct = default);
+}
+```
+
+Every method returns a concrete shape the core already understands, never a queryable handle into whatever database sits behind the adapter. A reflection test scans every outbound port's methods for `IQueryable` anywhere in a parameter or return type, directly or nested in a generic, and fails the build the moment one shows up:
+
+```csharp
+[Fact]
+public void Outbound_ports_do_not_expose_IQueryable()
+{
+    foreach (var port in OutboundPortInterfaces())
+    {
+        foreach (var method in port.GetMethods())
+        {
+            var typesInSignature = method.GetParameters()
+                .Select(p => p.ParameterType)
+                .Append(method.ReturnType);
+
+            Assert.DoesNotContain(typesInSignature, LeaksIQueryable);
+        }
+    }
+}
+```
+
+(Trimmed for length — the full version in `PortLeakageTests.cs` includes `OutboundPortInterfaces()`, which finds every outbound port interface by namespace, and `LeaksIQueryable`, which recurses into generic arguments so a buried `Task<PagedResult<IQueryable<Booking>>>` doesn't slip through either.)
+
+That's the difference between a principle you write in a README and one you actually enforce.
+
+### Where the business rule lives, and where it doesn't
+
+The one rule this sample protects: a room can't have two overlapping bookings, and you can't book one in the past. Both live in `Booking.Create(...)`, in the domain, not in the API layer or the repository:
+
+```csharp
+public static Booking Create(
+    Guid roomId, TimeRange range, string bookedBy,
+    DateTimeOffset now, IEnumerable<Booking> existingBookingsForRoom)
+{
+    if (range.Start < now)
+        throw new BookingInPastException(roomId, range);
+
+    if (existingBookingsForRoom.Any(b => b.Range.OverlapsWith(range)))
+        throw new DoubleBookingException(roomId, range);
+
+    return new Booking(Guid.NewGuid(), roomId, range, bookedBy);
+}
+```
+
+Notice what *isn't* there: no `IClock`. The domain takes a plain `DateTimeOffset now` as a value — it's the interactor, the layer that actually depends on ports, that reads `clock.UtcNow` and hands it down. The domain stays free of ports entirely; only the use case orchestrating it knows the outside world exists. That distinction is easy to lose once a codebase has a few dozen entities and someone decides it'd be "cleaner" to just inject `IClock` everywhere.
+
+One simplification worth naming honestly: `existingBookingsForRoom` is already scoped to one room by `GetByRoomIdAsync` before it reaches the domain, not every booking in the system — but it's still the *entire* list for that room, handed to a static factory. That's fine while a room's booking list stays small. A room with years of history would want the interactor narrowing the query by date range first, or a dedicated `HasConflict(range)` check on the repository instead of materializing the whole collection just to run an overlap loop over it.
+
+### The boundary bug the tests exist to catch
+
+An early draft of `TimeRange.OverlapsWith` compared ranges with `<=` instead of `<`, and it rejected every back-to-back booking: a meeting from 9:00 to 10:00 and another starting at 10:00 were flagged as a conflict, because the comparison treated the shared instant as overlap.
+
+```csharp
+public bool OverlapsWith(TimeRange other) =>
+    Start < other.End && other.Start < End;
+```
+
+Strict inequality fixes it, but the fix isn't the interesting part — the test is. `TimeRangeTests.Back_to_back_ranges_do_not_overlap` asserts the exact case that broke, so if anyone "simplifies" this comparison back to `<=`, it fails the build instead of shipping quietly.
 
 ## 03. Domain-Centric (Onion) Architecture
 
