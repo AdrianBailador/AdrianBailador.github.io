@@ -1,0 +1,36 @@
+---
+import { getCollection } from "astro:content"
+import PageLayout from "@layouts/PageLayout.astro"
+import TopLayout from "@layouts/TopLayout.astro"
+import BottomLayout from "@layouts/BottomLayout.astro"
+import Search from "@components/Search"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES, type Locale } from "@lib/i18n"
+
+export function getStaticPaths() {
+  const TRANSLATED_LOCALES = ["es", "fr", "de"] as const
+  return TRANSLATED_LOCALES.map((lang) => ({ params: { lang } }))
+}
+
+const lang = Astro.params.lang as Locale
+const posts = filterByLocale(await getCollection("blog"), lang)
+const projects = filterByLocale(await getCollection("projects"), lang)
+const courses = filterByLocale(await getCollection("courses"), lang)
+
+const data = [...posts, ...projects, ...courses]
+const strings = getUiStrings(lang)
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/search", locale) }))
+---
+
+<PageLayout title={strings.pages.search.title} description={strings.pages.search.description} lang={lang} alternates={alternates}>
+  <TopLayout>
+    <div class="animate page-heading">
+      {strings.pages.search.title}
+    </div>
+  </TopLayout>
+  <BottomLayout>
+    <div class="animate">
+      <Search client:load data={data} locale={lang} />
+    </div>
+  </BottomLayout>
+</PageLayout>
