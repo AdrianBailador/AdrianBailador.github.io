@@ -4,25 +4,29 @@ import PageLayout from "@layouts/PageLayout.astro"
 import TopLayout from "@layouts/TopLayout.astro"
 import BottomLayout from "@layouts/BottomLayout.astro"
 import Projects from "@components/Projects"
-import { PROJECTS } from "@consts"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES } from "@lib/i18n"
 
-const projects = (await getCollection("projects"))
-  .filter(project => !project.data.draft)
+const all = await getCollection("projects")
+const projects = filterByLocale(all, "en")
   .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
 
 const tags = [...new Set(projects.flatMap(project => project.data.tags))]
   .sort((a, b) => a.localeCompare(b))
+
+const strings = getUiStrings("en")
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/projects", locale) }))
 ---
 
-<PageLayout title={PROJECTS.TITLE} description={PROJECTS.DESCRIPTION}>
+<PageLayout title={strings.pages.projects.title} description={strings.pages.projects.description} lang="en" alternates={alternates}>
   <TopLayout>
     <div class="animate page-heading">
-      {PROJECTS.TITLE}
+      {strings.pages.projects.title}
     </div>
   </TopLayout>
   <BottomLayout>
     <div class="animate">
-      <Projects client:load tags={tags} data={projects} />
+      <Projects client:load tags={tags} data={projects} locale="en" />
     </div>
   </BottomLayout>
 </PageLayout>
