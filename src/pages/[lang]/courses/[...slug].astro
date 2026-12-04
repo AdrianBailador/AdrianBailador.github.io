@@ -1,0 +1,20 @@
+---
+import { getCollection } from "astro:content"
+import CourseView from "@components/articles/CourseView.astro"
+import { filterByLocale, type Locale } from "@lib/i18n"
+
+export async function getStaticPaths() {
+  const TRANSLATED_LOCALES = ["es", "fr", "de"] as const
+  const all = await getCollection("courses")
+  return TRANSLATED_LOCALES.flatMap((lang) =>
+    filterByLocale(all, lang).map((course) => ({
+      params: { lang, slug: course.data.slug },
+      props: course,
+    }))
+  )
+}
+
+const course = Astro.props
+const lang = Astro.params.lang as Locale
+---
+<CourseView course={course} lang={lang} />
