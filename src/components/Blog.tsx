@@ -2,15 +2,19 @@ import type { CollectionEntry } from "astro:content"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import ArrowCard from "@components/ArrowCard"
 import { cn } from "@lib/utils"
+import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
+import { getUiStrings } from "@i18n/ui"
 
 type Props = {
   tags: string[]
   data: CollectionEntry<"blog">[]
+  locale?: Locale
 }
 
 type SortOption = "date-desc" | "date-asc" | "title-asc" | "title-desc"
 
-export default function Blog({ data, tags }: Props) {
+export default function Blog({ data, tags, locale = DEFAULT_LOCALE }: Props) {
+  const strings = getUiStrings(locale).blogFilter
   const [filter, setFilter] = createSignal(new Set<string>())
   const [isFilterOpen, setIsFilterOpen] = createSignal(false)
   const [searchQuery, setSearchQuery] = createSignal("")
@@ -53,9 +57,9 @@ export default function Blog({ data, tags }: Props) {
   })
 
   function toggleTag(tag: string) {
-    setFilter((prev) => 
-      new Set(prev.has(tag) 
-        ? [...prev].filter((t) => t !== tag) 
+    setFilter((prev) =>
+      new Set(prev.has(tag)
+        ? [...prev].filter((t) => t !== tag)
         : [...prev, tag]
       )
     )
@@ -88,12 +92,12 @@ export default function Blog({ data, tags }: Props) {
           {/* Search Bar - Desktop */}
           <div class="mb-4">
             <label class="text-sm font-semibold uppercase mb-2 text-black dark:text-white block">
-              Search
+              {strings.searchLabel}
             </label>
             <div class="relative">
               <input
                 type="text"
-                placeholder="Search posts..."
+                placeholder={strings.searchPlaceholder}
                 value={searchQuery()}
                 onInput={handleSearchInput}
                 class={cn(
@@ -109,7 +113,7 @@ export default function Blog({ data, tags }: Props) {
                 <button
                   onClick={() => setSearchQuery("")}
                   class="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-black/10 dark:hover:bg-white/20 rounded"
-                  aria-label="Clear search"
+                  aria-label={strings.clearSearch}
                 >
                   ✕
                 </button>
@@ -120,7 +124,7 @@ export default function Blog({ data, tags }: Props) {
           {/* Filter Tags - Desktop */}
           <div class="flex items-center justify-between mb-2">
             <div class="text-sm font-semibold uppercase text-black dark:text-white">
-              Filter
+              {strings.filterLabel}
             </div>
             <Show when={filter().size > 0}>
               <button
@@ -132,7 +136,7 @@ export default function Blog({ data, tags }: Props) {
                   "transition-colors duration-200"
                 )}
               >
-                Clear all
+                {strings.clearAll}
               </button>
             </Show>
           </div>
@@ -140,8 +144,8 @@ export default function Blog({ data, tags }: Props) {
             <For each={tags}>
               {(tag) => (
                 <li>
-                  <button 
-                    onClick={() => toggleTag(tag)} 
+                  <button
+                    onClick={() => toggleTag(tag)}
                     class={cn(
                       "w-full px-2 py-1 rounded",
                       "whitespace-nowrap overflow-hidden overflow-ellipsis",
@@ -175,7 +179,7 @@ export default function Blog({ data, tags }: Props) {
         <div class="relative">
           <input
             type="text"
-            placeholder="Search posts..."
+            placeholder={strings.searchPlaceholder}
             value={searchQuery()}
             onInput={handleSearchInput}
             class={cn(
@@ -191,7 +195,7 @@ export default function Blog({ data, tags }: Props) {
             <button
               onClick={() => setSearchQuery("")}
               class="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-black/10 dark:hover:bg-white/20 rounded"
-              aria-label="Clear search"
+              aria-label={strings.clearSearch}
             >
               ✕
             </button>
@@ -211,7 +215,7 @@ export default function Blog({ data, tags }: Props) {
           )}
         >
           <span class="flex items-center gap-2">
-            🔍 Filter Tags
+            🔍 {strings.filterTagsMobile}
             {filter().size > 0 && (
               <span class="ml-2 px-2 py-0.5 rounded-full bg-black dark:bg-white text-white dark:text-black text-xs font-bold">
                 {filter().size}
@@ -237,15 +241,15 @@ export default function Blog({ data, tags }: Props) {
                   "font-medium"
                 )}
               >
-                Clear all filters
+                {strings.clearAllFiltersMobile}
               </button>
             </Show>
             <ul class="flex flex-wrap gap-1.5">
               <For each={tags}>
                 {(tag) => (
                   <li>
-                    <button 
-                      onClick={() => toggleTag(tag)} 
+                    <button
+                      onClick={() => toggleTag(tag)}
                       class={cn(
                         "px-3 py-1.5 rounded-full text-sm",
                         "whitespace-nowrap",
@@ -272,13 +276,13 @@ export default function Blog({ data, tags }: Props) {
           {/* Header with count and sort */}
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <div class="text-sm uppercase">
-              SHOWING {posts().length} OF {data.length} POSTS
+              {strings.showing(posts().length, data.length)}
             </div>
-            
+
             {/* Sort Dropdown */}
             <div class="flex items-center gap-2">
               <label for="sort-select" class="text-sm uppercase whitespace-nowrap">
-                Sort by:
+                {strings.sortBy}
               </label>
               <select
                 id="sort-select"
@@ -293,21 +297,21 @@ export default function Blog({ data, tags }: Props) {
                   "transition-all duration-200"
                 )}
               >
-                <option value="date-desc">Newest First</option>
-                <option value="date-asc">Oldest First</option>
-                <option value="title-asc">Title (A-Z)</option>
-                <option value="title-desc">Title (Z-A)</option>
+                <option value="date-desc">{strings.sortNewest}</option>
+                <option value="date-asc">{strings.sortOldest}</option>
+                <option value="title-asc">{strings.sortTitleAsc}</option>
+                <option value="title-desc">{strings.sortTitleDesc}</option>
               </select>
             </div>
           </div>
 
           {/* Posts List */}
-          <Show 
+          <Show
             when={posts().length > 0}
             fallback={
               <div class="text-center py-12">
                 <p class="text-lg text-black/50 dark:text-white/50 mb-2">
-                  No posts found
+                  {strings.noPostsFound}
                 </p>
                 <Show when={filter().size > 0 || searchQuery()}>
                   <button
@@ -319,7 +323,7 @@ export default function Blog({ data, tags }: Props) {
                       "transition-colors duration-200"
                     )}
                   >
-                    Clear filters
+                    {strings.clearFilters}
                   </button>
                 </Show>
               </div>
