@@ -9,16 +9,19 @@ import { SITE, SOCIALS } from "@consts"
 import TwinklingStars from "@components/TwinklingStars.astro"
 import MeteorShower from "@components/MeteorShower.astro"
 import Rocket from "@components/Rocket.astro"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES } from "@lib/i18n"
 
-const posts = (await getCollection("blog"))
-  .filter(post => !post.data.draft)
+const posts = filterByLocale(await getCollection("blog"), "en")
   .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
   .slice(0,3)
 
-const projects = (await getCollection("projects"))
-  .filter(project => !project.data.draft)
+const projects = filterByLocale(await getCollection("projects"), "en")
   .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
   .slice(0,3)
+
+const strings = getUiStrings("en")
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/", locale) }))
 
 const personSchema = {
   "@context": "https://schema.org",
@@ -32,30 +35,30 @@ const personSchema = {
 }
 
 const stack = [
-  { 
-    text: "Astro", 
-    icon: "astro", 
-    href: "https://astro.build" 
+  {
+    text: "Astro",
+    icon: "astro",
+    href: "https://astro.build"
   },
-  { 
-    text: "Javascript", 
-    icon: "javascript", 
-    href: "https://www.javascript.com" 
+  {
+    text: "Javascript",
+    icon: "javascript",
+    href: "https://www.javascript.com"
   },
-  { 
-    text: "Typescript", 
-    icon: "typescript", 
-    href: "https://www.typescriptlang.org" 
+  {
+    text: "Typescript",
+    icon: "typescript",
+    href: "https://www.typescriptlang.org"
   },
-  { 
-    text: "Tailwind", 
-    icon: "tailwind", 
-    href: "https://tailwindcss.com" 
+  {
+    text: "Tailwind",
+    icon: "tailwind",
+    href: "https://tailwindcss.com"
   },
 ]
 ---
 
-<PageLayout title={SITE.TITLE} description={SITE.DESCRIPTION} structuredData={personSchema}>
+<PageLayout title={SITE.TITLE} description={SITE.DESCRIPTION} structuredData={personSchema} lang="en" alternates={alternates}>
 
   <!-- Light Mode: Particles -->
   <div class='absolute inset-0 block dark:hidden'>
@@ -81,7 +84,7 @@ const stack = [
   </div>
 
   <script is:inline src="/js/bg.js"></script>
-  
+
   <!-- HERO -->
   <section class="relative h-screen w-full">
     <div id="planetcont" class='animate absolute inset-0 top-1/4 overflow-hidden'>
@@ -95,20 +98,20 @@ const stack = [
       <div class='relative w-full h-full flex items-center justify-center'>
         <div class='p-5 text-center'>
           <p class='animated text-lg md:text-xl lg:text-2xl font-semibold opacity-75'>
-            Hello, I am ...
+            {strings.home.greeting}
           </p>
           <p class='animated text-2xl md:text-3xl lg:text-4xl font-bold uppercase text-black dark:text-white'>
             Adrian Bailador Panero
           </p>
           <p class='animated text-sm md:text-base lg:text-lg opacity-75'>
-            Senior Software Engineer | .NET | C# | Azure | JS | React | AI Enthusiast
+            {strings.home.tagline}
           </p>
           <div id="ctaButtons" class='animated flex flex-wrap gap-4 justify-center mt-5'>
-            <a href='/blog' class='py-2 px-4 rounded truncate text-xs md:text-sm lg:text-base bg-black dark:bg-white text-white dark:text-black hover:opacity-75 blend'>
-              Read my blog
+            <a href={localizePath("/blog", "en")} class='py-2 px-4 rounded truncate text-xs md:text-sm lg:text-base bg-black dark:bg-white text-white dark:text-black hover:opacity-75 blend'>
+              {strings.home.readBlog}
             </a>
-            <a href='/projects' class='py-2 px-4 truncate rounded text-xs md:text-sm lg:text-base border border-black/25 dark:border-white/25 hover:bg-black/5 hover:dark:bg-white/15 blend'>
-              View my projects
+            <a href={localizePath("/projects", "en")} class='py-2 px-4 truncate rounded text-xs md:text-sm lg:text-base border border-black/25 dark:border-white/25 hover:bg-black/5 hover:dark:bg-white/15 blend'>
+              {strings.home.viewProjects}
             </a>
           </div>
         </div>
@@ -122,13 +125,13 @@ const stack = [
       <!-- About Section -->
       <section class="animate">
         <article>
-          I am a passionate and dedicated .NET Software Engineer with extensive experience in application development using .NET Core, .NET Framework, Azure, React, Java, and SQL Server. Throughout my career, I have demonstrated the ability to design and optimize SQL Server databases, create intuitive user interfaces using React and JavaScript, and efficiently manage code version control with Git.
+          {strings.home.about[0]}
           <br />
           <br />
-          I possess solid knowledge of the entire software development lifecycle, including requirements analysis, application implementation, testing, and maintenance. I am always seeking opportunities to apply and expand my technical skills while delivering valuable and innovative solutions to software development teams.
+          {strings.home.about[1]}
           <br />
           <br />
-          My long-term goal is to become a Software Architect. I am continuously learning and improving my skills to achieve this objective. I strongly believe in the potential of technology to enhance business operations, and I am motivated by the opportunity to contribute to the creation of solutions that make a meaningful impact.
+          {strings.home.about[2]}
         </article>
       </section>
 
@@ -139,13 +142,13 @@ const stack = [
           <div class="p-4 flex items-center gap-3">
             <div class="w-full group-hover:text-black group-hover:dark:text-white blend">
               <div class="text-sm uppercase">
-                My app
+                {strings.home.appPromoLabel}
               </div>
               <div class="font-semibold mt-1 text-black dark:text-white">
-                The Coffee Timer
+                {strings.home.appPromoTitle}
               </div>
               <div class="text-sm line-clamp-2">
-                Productivity with style — a Pomodoro-style focus timer I built and use daily.
+                {strings.home.appPromoDescription}
               </div>
             </div>
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="stroke-current group-hover:stroke-black group-hover:dark:stroke-white shrink-0">
@@ -161,11 +164,11 @@ const stack = [
         <div class="space-y-4">
           <div class="flex justify-between">
             <p class="font-semibold text-black dark:text-white">
-              Recent posts
+              {strings.home.recentPosts}
             </p>
-            <a href="/blog" class="w-fit col-span-3 group flex gap-1 items-center underline decoration-[.5px] decoration-black/25 dark:decoration-white/50 hover:decoration-black dark:hover:decoration-white text-black dark:text-white underline-offset-2 blend">
+            <a href={localizePath("/blog", "en")} class="w-fit col-span-3 group flex gap-1 items-center underline decoration-[.5px] decoration-black/25 dark:decoration-white/50 hover:decoration-black dark:hover:decoration-white text-black dark:text-white underline-offset-2 blend">
               <span class="text-black/75 dark:text-white/75 group-hover:text-black group-hover:dark:text-white blend">
-                All posts
+                {strings.home.allPosts}
               </span>
             </a>
           </div>
@@ -183,11 +186,11 @@ const stack = [
       <section class="animate">
         <div class="space-y-4">
           <p class="font-semibold text-black dark:text-white">
-            Website build with
+            {strings.home.builtWith}
           </p>
           <div class="flex flex-wrap items-center gap-2 mt-5">
             {stack.map(item => (
-              <StackCard 
+              <StackCard
                 text={item.text}
                 icon={item.icon}
                 href={item.href}
@@ -195,7 +198,7 @@ const stack = [
             ))}
           </div>
           <div>
-            Performing reactivity and statefulness, special guest
+            {strings.home.reactivityCredit}
             <a href="https://www.solidjs.com/" target="_blank" class="w-fit group underline decoration-[.5px] decoration-black/25 dark:decoration-white/50 hover:decoration-black dark:hover:decoration-white text-black dark:text-white underline-offset-2 blend">
               <span class="text-black/75 dark:text-white/75 group-hover:text-black group-hover:dark:text-white blend">
                 SolidJS
@@ -210,11 +213,11 @@ const stack = [
         <div class="space-y-4">
           <div class="flex justify-between">
             <p class="font-semibold text-black dark:text-white">
-              Recent projects
+              {strings.home.recentProjects}
             </p>
-            <a href="/projects" class="w-fit col-span-3 group flex gap-1 items-center underline decoration-[.5px] decoration-black/25 dark:decoration-white/50 hover:decoration-black dark:hover:decoration-white text-black dark:text-white underline-offset-2 blend">
+            <a href={localizePath("/projects", "en")} class="w-fit col-span-3 group flex gap-1 items-center underline decoration-[.5px] decoration-black/25 dark:decoration-white/50 hover:decoration-black dark:hover:decoration-white text-black dark:text-white underline-offset-2 blend">
               <span class="text-black/75 dark:text-white/75 group-hover:text-black group-hover:dark:text-white blend">
-                All projects
+                {strings.home.allProjects}
               </span>
             </a>
           </div>
@@ -229,7 +232,7 @@ const stack = [
       </section>
 
       <!-- Contact Section -->
-    
+
     </div>
   </div>
 </PageLayout>
