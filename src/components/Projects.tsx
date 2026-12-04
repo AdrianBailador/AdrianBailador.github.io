@@ -2,13 +2,17 @@ import type { CollectionEntry } from "astro:content"
 import { createMemo, createSignal, For } from "solid-js"
 import ArrowCard from "@components/ArrowCard"
 import { cn } from "@lib/utils"
+import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
+import { getUiStrings } from "@i18n/ui"
 
 type Props = {
   tags: string[]
   data: CollectionEntry<"projects">[]
+  locale?: Locale
 }
 
-export default function Projects({ data, tags }: Props) {
+export default function Projects({ data, tags, locale = DEFAULT_LOCALE }: Props) {
+  const strings = getUiStrings(locale).projectsFilter
   const [filter, setFilter] = createSignal(new Set<string>())
 
   const projects = createMemo(() =>
@@ -22,9 +26,9 @@ export default function Projects({ data, tags }: Props) {
   )
 
   function toggleTag(tag: string) {
-    setFilter((prev) => 
-      new Set(prev.has(tag) 
-        ? [...prev].filter((t) => t !== tag) 
+    setFilter((prev) =>
+      new Set(prev.has(tag)
+        ? [...prev].filter((t) => t !== tag)
         : [...prev, tag]
       )
     )
@@ -34,7 +38,7 @@ export default function Projects({ data, tags }: Props) {
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
       <div class="col-span-3 sm:col-span-1">
         <div class="sticky top-24">
-          <div class="text-sm font-semibold uppercase mb-2 text-black dark:text-white">Filter</div>
+          <div class="text-sm font-semibold uppercase mb-2 text-black dark:text-white">{strings.filterLabel}</div>
           <ul class="flex flex-wrap sm:flex-col gap-1.5">
             <For each={tags}>
               {(tag) => (
@@ -55,7 +59,7 @@ export default function Projects({ data, tags }: Props) {
       <div class="col-span-3 sm:col-span-2">
         <div class="flex flex-col">
           <div class="text-sm uppercase mb-2">
-            SHOWING {projects().length} OF {data.length} PROJECTS
+            {strings.showing(projects().length, data.length)}
           </div>
           <ul class="flex flex-col gap-3">
             {projects().map((project) => (
