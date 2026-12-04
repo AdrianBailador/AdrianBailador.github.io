@@ -1,17 +1,18 @@
 import rss from "@astrojs/rss"
 import { getCollection } from "astro:content"
 import { SITE } from "@consts"
+import { filterByLocale } from "@lib/i18n"
 
 type Context = {
   site: string
 }
 
 export async function GET(context: Context) {
-	const posts = await getCollection("blog")
-  const projects = await getCollection("projects")
-  const courses = await getCollection("courses")
+  const posts = filterByLocale(await getCollection("blog"), "en")
+  const projects = filterByLocale(await getCollection("projects"), "en")
+  const courses = filterByLocale(await getCollection("courses"), "en")
 
-  const items = [...posts, ...projects, ...courses].filter(item => !item.data.draft)
+  const items = [...posts, ...projects, ...courses]
 
   items.sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
 
@@ -23,7 +24,7 @@ export async function GET(context: Context) {
       title: item.data.title,
       description: item.data.summary,
       pubDate: item.data.date,
-      link: `/${item.collection}/${item.id}/`,
+      link: `/${item.collection}/${item.data.slug}/`,
     })),
   })
 }

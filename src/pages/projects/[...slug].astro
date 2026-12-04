@@ -1,37 +1,16 @@
 ---
-import { type CollectionEntry, getCollection } from "astro:content"
-import PageLayout from "@layouts/PageLayout.astro"
-import TopLayout from "@layouts/TopLayout.astro"
-import BottomLayout from "@layouts/BottomLayout.astro"
-import ArticleTopLayout from "@layouts/ArticleTopLayout.astro"
-import ArticleBottomLayout from "@layouts/ArticleBottomLayout.astro"
-import ReadingProgress from "@components/ReadingProgress.astro"
+import { getCollection } from "astro:content"
+import ProjectView from "@components/articles/ProjectView.astro"
+import { filterByLocale } from "@lib/i18n"
 
-// Create the static projects pages
 export async function getStaticPaths() {
-	const projects = await getCollection("projects")
-	return projects.map((project) => ({
-		params: { slug: project.id },
-		props: project,
-	}))
+  const all = await getCollection("projects")
+  return filterByLocale(all, "en").map((project) => ({
+    params: { slug: project.data.slug },
+    props: project,
+  }))
 }
 
-// Get the requested project
-type Props = CollectionEntry<"projects">
 const project = Astro.props
-const { title, summary } = project.data
 ---
-
-<PageLayout title={title} description={summary}>
-  <ReadingProgress />
-  <TopLayout>
-    <div class="animate">
-      <ArticleTopLayout entry={project} />
-    </div>
-  </TopLayout>
-  <BottomLayout>
-    <div class="animate">
-      <ArticleBottomLayout entry={project} />
-    </div>
-  </BottomLayout>
-</PageLayout>
+<ProjectView project={project} lang="en" />

@@ -1,26 +1,27 @@
 import type { APIRoute } from "astro"
 import { getCollection } from "astro:content"
+import { filterByLocale } from "@lib/i18n"
 
 export const GET: APIRoute = async () => {
-  const posts = await getCollection("blog", p => !p.data.draft)
-  const projects = await getCollection("projects", p => !p.data.draft)
-  const courses = await getCollection("courses", p => !p.data.draft)
+  const posts = filterByLocale(await getCollection("blog"), "en")
+  const projects = filterByLocale(await getCollection("projects"), "en")
+  const courses = filterByLocale(await getCollection("courses"), "en")
 
   const items = [
     ...posts.map(p => ({
       titulo: p.data.title,
       resumen: p.data.summary,
-      url: `/blog/${p.id.toLowerCase()}`,
+      url: `/blog/${p.data.slug.toLowerCase()}`,
     })),
     ...projects.map(p => ({
       titulo: p.data.title,
       resumen: p.data.summary,
-      url: `/projects/${p.id.toLowerCase()}`,
+      url: `/projects/${p.data.slug.toLowerCase()}`,
     })),
     ...courses.map(p => ({
       titulo: p.data.title,
       resumen: p.data.summary,
-      url: `/courses/${p.id.toLowerCase()}`,
+      url: `/courses/${p.data.slug.toLowerCase()}`,
     })),
   ].sort((a, b) => a.titulo.localeCompare(b.titulo))
 

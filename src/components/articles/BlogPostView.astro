@@ -1,0 +1,80 @@
+---
+import { type CollectionEntry, getCollection, render } from "astro:content"
+import PageLayout from "@layouts/PageLayout.astro"
+import TopLayout from "@layouts/TopLayout.astro"
+import ArticleTopLayout from "@layouts/ArticleTopLayout.astro"
+import ArticleBottomLayout from "@layouts/ArticleBottomLayout.astro"
+import ReadingProgress from "@components/ReadingProgress.astro"
+import TableOfContents from "@components/TableOfContents.astro"
+import SeriesNav from "@components/SeriesNav.astro"
+import AppPromo from "@components/AppPromo.astro"
+import { SITE } from "@consts"
+import { DEFAULT_LOCALE, alternateLinks, filterByLocale, localizePath, type Locale } from "@lib/i18n"
+import { getUiStrings } from "@i18n/ui"
+
+type Props = {
+  post: CollectionEntry<"blog">
+  lang?: Locale
+}
+
+const { post, lang = DEFAULT_LOCALE } = Astro.props
+const { title, summary, date } = post.data
+const strings = getUiStrings(lang)
+// post.id (not post.data.slug) on purpose: src/pages/og/[...slug].png.ts generates one
+// OG image per post.id, so an "es" post's id ("slug/es") gets its own translated-title
+// image instead of silently reusing the English one at the plain slug.
+const ogImage = post.data.heroImage?.src ?? `/og/${post.id}.png`
+const { headings } = await render(post)
+
+const canonicalURL = new URL(localizePath(`/blog/${post.data.slug}`, lang), Astro.site).href
+const blogPostingSchema = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: title,
+  description: summary,
+  datePublished: date.toISOString(),
+  image: new URL(ogImage, Astro.site).href,
+  mainEntityOfPage: canonicalURL,
+  author: {
+    "@type": "Person",
+    name: SITE.AUTHOR,
+    url: Astro.site?.href,
+  },
+}
+
+const allPosts = await getCollection("blog")
+const alternates = alternateLinks(allPosts, post.data.slug, (locale) => localizePath(`/blog/${post.data.slug}`, locale))
+
+// Load series posts, same locale only, if this article belongs to a series
+const seriesPosts = post.data.series
+  ? filterByLocale(allPosts, lang)
+      .filter(p => p.data.series === post.data.series)
+      .sort((a, b) => (a.data.seriesPart ?? 0) - (b.data.seriesPart ?? 0))
+  : []
+---
+
+<PageLayout title={title} description={summary} image={ogImage} ogType="article" publishedTime={date} structuredData={blogPostingSchema} lang={lang} alternates={alternates}>
+  <ReadingProgress />
+  <TopLayout>
+    <div class="animate">
+      <ArticleTopLayout entry={post} lang={lang} sectionHref={localizePath("/blog", lang)} sectionLabel={strings.nav.blog} />
+    </div>
+  </TopLayout>
+  <div class="flex-1 py-5">
+    <div class="w-full h-full mx-auto px-5 max-w-screen-lg">
+      <div class="animate grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-10">
+        <div>
+          <TableOfContents headings={headings} variant="mobile" />
+          {seriesPosts.length > 1 && (
+            <SeriesNav currentPost={post} seriesPosts={seriesPosts} lang={lang} />
+          )}
+          <ArticleBottomLayout entry={post} lang={lang} />
+        </div>
+        <aside class="hidden lg:block space-y-6">
+          <AppPromo variant="sidebar" />
+          <TableOfContents headings={headings} variant="desktop" />
+        </aside>
+      </div>
+    </div>
+  </div>
+</PageLayout>
