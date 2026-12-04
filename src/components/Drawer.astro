@@ -55,7 +55,11 @@ const { pathname } = Astro.url
   </div>
 
   <div class="mt-5">
-    <LanguageSwitcher currentLocale={lang} alternates={alternates} />
+    <LanguageSwitcher
+      currentLocale={lang}
+      alternates={alternates}
+      labels={{ language: strings.aria.language, notTranslatedYet: strings.aria.notTranslatedYet }}
+    />
   </div>
 </div>
 
