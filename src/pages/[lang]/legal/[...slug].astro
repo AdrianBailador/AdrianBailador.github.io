@@ -1,0 +1,20 @@
+---
+import { getCollection } from "astro:content"
+import LegalView from "@components/articles/LegalView.astro"
+import { filterByLocale, type Locale } from "@lib/i18n"
+
+export async function getStaticPaths() {
+  const TRANSLATED_LOCALES = ["es", "fr", "de"] as const
+  const all = await getCollection("legal")
+  return TRANSLATED_LOCALES.flatMap((lang) =>
+    filterByLocale(all, lang).map((doc) => ({
+      params: { lang, slug: doc.data.slug },
+      props: doc,
+    }))
+  )
+}
+
+const doc = Astro.props
+const lang = Astro.params.lang as Locale
+---
+<LegalView doc={doc} lang={lang} />
