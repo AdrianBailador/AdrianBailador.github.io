@@ -1,0 +1,36 @@
+---
+import { type CollectionEntry, render } from "astro:content"
+import PageLayout from "@layouts/PageLayout.astro"
+import TopLayout from "@layouts/TopLayout.astro"
+import BottomLayout from "@layouts/BottomLayout.astro"
+import { formatDate } from "@lib/utils"
+import { SITE } from "@consts"
+import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
+
+type Props = {
+  doc: CollectionEntry<"legal">
+  lang?: Locale
+}
+
+const { doc, lang = DEFAULT_LOCALE } = Astro.props
+const { title, date } = doc.data
+const { Content } = await render(doc)
+---
+
+<PageLayout title={title} description={`${title} for ${SITE.TITLE}`} lang={lang}>
+  <TopLayout>
+    <div class="animate">
+      <div class="page-heading">
+        {title}
+      </div>
+      <p class="font-normal opacity-75">
+        Last updated: {formatDate(date, lang)}
+      </p>
+    </div>
+  </TopLayout>
+  <BottomLayout>
+    <article class="animate">
+      <Content/>
+    </article>
+  </BottomLayout>
+</PageLayout>
