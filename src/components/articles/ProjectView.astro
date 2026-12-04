@@ -1,0 +1,37 @@
+---
+import { type CollectionEntry, getCollection } from "astro:content"
+import PageLayout from "@layouts/PageLayout.astro"
+import TopLayout from "@layouts/TopLayout.astro"
+import BottomLayout from "@layouts/BottomLayout.astro"
+import ArticleTopLayout from "@layouts/ArticleTopLayout.astro"
+import ArticleBottomLayout from "@layouts/ArticleBottomLayout.astro"
+import ReadingProgress from "@components/ReadingProgress.astro"
+import { DEFAULT_LOCALE, alternateLinks, localizePath, type Locale } from "@lib/i18n"
+import { getUiStrings } from "@i18n/ui"
+
+type Props = {
+  project: CollectionEntry<"projects">
+  lang?: Locale
+}
+
+const { project, lang = DEFAULT_LOCALE } = Astro.props
+const { title, summary } = project.data
+const strings = getUiStrings(lang)
+
+const allProjects = await getCollection("projects")
+const alternates = alternateLinks(allProjects, project.data.slug, (locale) => localizePath(`/projects/${project.data.slug}`, locale))
+---
+
+<PageLayout title={title} description={summary} lang={lang} alternates={alternates}>
+  <ReadingProgress />
+  <TopLayout>
+    <div class="animate">
+      <ArticleTopLayout entry={project} lang={lang} sectionHref={localizePath("/projects", lang)} sectionLabel={strings.nav.projects} />
+    </div>
+  </TopLayout>
+  <BottomLayout>
+    <div class="animate">
+      <ArticleBottomLayout entry={project} lang={lang} />
+    </div>
+  </BottomLayout>
+</PageLayout>

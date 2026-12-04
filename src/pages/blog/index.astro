@@ -4,27 +4,29 @@ import PageLayout from "@layouts/PageLayout.astro"
 import TopLayout from "@layouts/TopLayout.astro"
 import BottomLayout from "@layouts/BottomLayout.astro"
 import Blog from "@components/Blog"
-import { BLOG } from "@consts"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES } from "@lib/i18n"
 
-const posts = (await getCollection("blog"))
-  .filter(post => !post.data.draft)
+const all = await getCollection("blog")
+const posts = filterByLocale(all, "en")
   .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
 
 const tags = [...new Set(posts.flatMap(post => post.data.tags))]
   .sort((a, b) => a.localeCompare(b))
+
+const strings = getUiStrings("en")
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/blog", locale) }))
 ---
 
-<PageLayout title={BLOG.TITLE} description={BLOG.DESCRIPTION}>
+<PageLayout title={strings.pages.blog.title} description={strings.pages.blog.description} lang="en" alternates={alternates}>
   <TopLayout>
     <div class="animate page-heading">
-      {BLOG.TITLE}
+      {strings.pages.blog.title}
     </div>
   </TopLayout>
   <BottomLayout>
     <div class="animate">
-      <Blog client:load tags={tags} data={posts} />
+      <Blog client:load tags={tags} data={posts} locale="en" />
     </div>
   </BottomLayout>
 </PageLayout>
-
-

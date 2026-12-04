@@ -4,17 +4,21 @@ import PageLayout from "@layouts/PageLayout.astro"
 import TopLayout from "@layouts/TopLayout.astro"
 import BottomLayout from "@layouts/BottomLayout.astro"
 import Container from "@components/Container.astro"
-import { COURSES } from "@consts"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES } from "@lib/i18n"
 
-const courses = (await getCollection("courses"))
-  .filter(course => !course.data.draft)
+const all = await getCollection("courses")
+const courses = filterByLocale(all, "en")
   .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
+
+const strings = getUiStrings("en")
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/courses", locale) }))
 ---
 
-<PageLayout title={COURSES.TITLE} description={COURSES.DESCRIPTION}>
+<PageLayout title={strings.pages.courses.title} description={strings.pages.courses.description} lang="en" alternates={alternates}>
   <TopLayout>
     <div class="animate page-heading">
-      {COURSES.TITLE}
+      {strings.pages.courses.title}
     </div>
   </TopLayout>
 
@@ -22,12 +26,12 @@ const courses = (await getCollection("courses"))
     <div class="animate">
       <Container size="md">
         <p class="text-black/60 dark:text-white/60 mb-10">
-          {COURSES.DESCRIPTION}
+          {strings.pages.courses.description}
         </p>
         <div class="space-y-6">
           {courses.map(course => (
             <a
-              href={`/courses/${course.id}`}
+              href={localizePath(`/courses/${course.data.slug}`, "en")}
               class="group block p-5 border rounded-lg border-black/15 dark:border-white/20 hover:bg-black/5 hover:dark:bg-white/5 blend"
             >
               <div class="flex items-center justify-between gap-3">
@@ -35,7 +39,7 @@ const courses = (await getCollection("courses"))
                   {course.data.title}
                 </h2>
                 <span class="shrink-0 text-xs uppercase text-black/40 dark:text-white/40 tracking-widest">
-                  {course.data.lessons.length} lessons
+                  {strings.course.lessons(course.data.lessons.length)}
                 </span>
               </div>
               <p class="mt-2 text-sm text-black/60 dark:text-white/60">

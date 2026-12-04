@@ -1,0 +1,60 @@
+---
+import { getCollection } from "astro:content"
+import PageLayout from "@layouts/PageLayout.astro"
+import TopLayout from "@layouts/TopLayout.astro"
+import BottomLayout from "@layouts/BottomLayout.astro"
+import Container from "@components/Container.astro"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES, type Locale } from "@lib/i18n"
+
+export function getStaticPaths() {
+  const TRANSLATED_LOCALES = ["es", "fr", "de"] as const
+  return TRANSLATED_LOCALES.map((lang) => ({ params: { lang } }))
+}
+
+const lang = Astro.params.lang as Locale
+const all = await getCollection("courses")
+const courses = filterByLocale(all, lang)
+  .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime())
+
+const strings = getUiStrings(lang)
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/courses", locale) }))
+---
+
+<PageLayout title={strings.pages.courses.title} description={strings.pages.courses.description} lang={lang} alternates={alternates}>
+  <TopLayout>
+    <div class="animate page-heading">
+      {strings.pages.courses.title}
+    </div>
+  </TopLayout>
+
+  <BottomLayout>
+    <div class="animate">
+      <Container size="md">
+        <p class="text-black/60 dark:text-white/60 mb-10">
+          {strings.pages.courses.description}
+        </p>
+        <div class="space-y-6">
+          {courses.map(course => (
+            <a
+              href={localizePath(`/courses/${course.data.slug}`, lang)}
+              class="group block p-5 border rounded-lg border-black/15 dark:border-white/20 hover:bg-black/5 hover:dark:bg-white/5 blend"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="font-semibold text-black dark:text-white group-hover:text-black group-hover:dark:text-white blend">
+                  {course.data.title}
+                </h2>
+                <span class="shrink-0 text-xs uppercase text-black/40 dark:text-white/40 tracking-widest">
+                  {strings.course.lessons(course.data.lessons.length)}
+                </span>
+              </div>
+              <p class="mt-2 text-sm text-black/60 dark:text-white/60">
+                {course.data.summary}
+              </p>
+            </a>
+          ))}
+        </div>
+      </Container>
+    </div>
+  </BottomLayout>
+</PageLayout>

@@ -1,0 +1,217 @@
+---
+title: "Top 12 buenas prácticas para REST APIs usando C# .NET"
+summary: "Diseñar una buena API RESTful sigue siendo una parte fundamental del desarrollo de aplicaciones modernas. Con el auge de las aplicaciones móviles, las arquitecturas distribuidas y los microservicios, crear APIs fáciles de usar, eficientes y seguras es más importante que nunca. Este artículo explora 12 buenas prácticas para construir REST APIs, centrándonos en C# .NET."
+date: "Jan 11 2025"
+draft: false
+tags:
+- C#
+- .NET
+- Rest Api
+---
+
+#### Introducción
+
+Diseñar una buena API RESTful sigue siendo una parte fundamental del desarrollo de aplicaciones modernas. Con el auge de las aplicaciones móviles, las arquitecturas distribuidas y los microservicios, crear APIs fáciles de usar, eficientes y seguras es más importante que nunca. Este artículo explora 12 buenas prácticas para construir REST APIs, centrándonos en C# .NET.
+
+#### 1. Uso correcto de los métodos HTTP
+
+Cada método HTTP tiene un propósito específico:
+- **GET**: Obtener información sin causar efectos secundarios.
+- **POST**: Crear nuevos recursos.
+- **PUT**: Actualizar recursos existentes o crearlos si no existen.
+- **DELETE**: Eliminar recursos.
+- **PATCH**: Aplicar actualizaciones parciales a un recurso.
+
+**Ejemplo en C# .NET:**
+
+```csharp
+[HttpGet("{id}")]
+public IActionResult GetUser(int id)
+{
+    var user = _userService.GetUserById(id);
+    if (user == null)
+    {
+        return NotFound();
+    }
+    return Ok(user);
+}
+```
+
+#### 2. Usa convenciones claras para nombrar los recursos
+
+Para que las rutas de tu API sean fáciles de entender:
+- Usa sustantivos en plural para colecciones (`/users`).
+- Usa sustantivos en singular para elementos individuales (`/users/{id}`).
+- Evita usar verbos en las rutas (por ejemplo, en lugar de `/getUser`, usa `/users/{id}`).
+
+**Enlace recomendado:** [Best Practices for RESTful API Design](https://www.oreilly.com/library/view/restful-web-services/9780596529260/ch04.html)
+
+#### 3. Mantén tu API sin estado (stateless)
+
+Cada petición enviada al servidor debe contener toda la información necesaria para procesarla. Evita depender de un estado almacenado en el servidor entre peticiones. Si necesitas mantener estado, usa tokens como JWT o identificadores únicos enviados desde el cliente.
+
+#### 4. Usa los códigos de estado HTTP adecuados
+
+Los códigos de estado HTTP ayudan a los clientes a entender qué ha pasado con su petición:
+- **200 OK**: La petición se completó correctamente.
+- **201 Created**: Se creó un recurso correctamente.
+- **400 Bad Request**: La petición contiene errores.
+- **404 Not Found**: No se encontró el recurso.
+- **500 Internal Server Error**: Algo falló en el servidor.
+
+**Ejemplo en C# .NET:**
+
+```csharp
+[HttpPost]
+public IActionResult CreateUser([FromBody] UserDto userDto)
+{
+    if (!ModelState.IsValid)
+    {
+        return BadRequest(ModelState);
+    }
+    var createdUser = _userService.CreateUser(userDto);
+    return CreatedAtAction(nameof(GetUser), new { id = createdUser.Id }, createdUser);
+}
+```
+
+#### 5. Deja que el cliente elija el formato de respuesta
+
+Permite que los clientes especifiquen el formato de respuesta usando la cabecera `Accept`.
+- **JSON**: El formato más popular.
+- **XML**: Para sistemas más antiguos que todavía lo requieren.
+
+En ASP.NET Core, puedes configurarlo así:
+
+```csharp
+services.AddControllers(options => options.RespectBrowserAcceptHeader = true)
+        .AddXmlSerializerFormatters();
+```
+
+#### 6. Implementa versionado
+
+El versionado ayuda a mantener la compatibilidad hacia atrás cuando haces cambios en tu API:
+- Usa rutas como `/api/v1/users`.
+- Usa query strings como `/api/users?version=1`.
+- Usa cabeceras HTTP como `Accept: application/vnd.myapi.v1+json`.
+
+**Más información:** [API Versioning in ASP.NET Core](https://docs.microsoft.com/en-us/aspnet/core/web-api/)
+
+#### 7. Mantén tu API segura
+
+Asegúrate de proteger tu API con autenticación y autorización:
+- **OAuth2 o JWT** para un acceso seguro.
+- Configura **CORS** para controlar quién puede acceder a tu API.
+
+**Ejemplo en C# .NET (JWT):**
+
+```csharp
+services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = Configuration["Jwt:Issuer"],
+            ValidAudience = Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Configuration["Jwt:Key"]))
+        };
+    });
+```
+
+Configurar **CORS** también es esencial:
+
+```csharp
+services.AddCors(options =>
+{
+    options.AddDefaultPolicy(builder =>
+    {
+        builder.WithOrigins("https://example.com")
+               .AllowAnyHeader()
+               .AllowAnyMethod();
+    });
+});
+```
+
+#### 8. Gestiona los errores con claridad
+
+Proporciona mensajes de error significativos que ayuden a los desarrolladores a entender qué ha fallado:
+- Usa un formato consistente para los mensajes de error.
+- Incluye información útil como códigos y descripciones claras.
+
+**Ejemplo en C# .NET:**
+
+```csharp
+app.UseExceptionHandler("/error");
+
+[Route("/error")]
+public IActionResult HandleError()
+{
+    var context = HttpContext.Features.Get<IExceptionHandlerFeature>();
+    var exception = context?.Error;
+    var problemDetails = new ProblemDetails
+    {
+        Status = 500,
+        Title = "An error occurred while processing your request",
+        Detail = exception?.Message
+    };
+    return StatusCode(500, problemDetails);
+}
+```
+
+#### 9. Mejora el rendimiento con caché
+
+El uso de caché puede reducir la carga del servidor y acelerar las respuestas para los clientes:
+- Usa cabeceras HTTP como `Cache-Control` y `ETag`.
+
+**Ejemplo en C# .NET:**
+
+```csharp
+[ResponseCache(Duration = 60, Location = ResponseCacheLocation.Client)]
+public IActionResult GetCachedData()
+{
+    return Ok(_dataService.GetData());
+}
+```
+
+#### 10. Implementa rate limiting
+
+Para evitar abusos, implementa limitación de peticiones (rate limiting):
+- Devuelve un código `429 Too Many Requests` cuando se supere el límite.
+- Proporciona información sobre los límites en las cabeceras de respuesta.
+
+**Más información:** [Rate Limiting in ASP.NET Core](https://docs.microsoft.com/en-us/aspnet/core/performance/rate-limit)
+
+#### 11. Documenta tu API con Swagger
+
+Swagger te permite crear documentación interactiva que facilita a otros entender y usar tu API:
+- Genera documentación automáticamente a partir de tus controladores y modelos.
+
+**Ejemplo en C# .NET:**
+
+```csharp
+services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Codú API", Version = "v1" });
+});
+```
+
+#### 12. Prueba tu API
+
+Las pruebas son clave para asegurar que tu API funciona como se espera:
+- Escribe pruebas unitarias para controladores y servicios.
+- Implementa pruebas de integración para validar todo el flujo de trabajo.
+
+**Ejemplo en C# .NET (pruebas unitarias):**
+
+```csharp
+[Fact]
+public void GetUser_ShouldReturnOkResult()
+{
+    var controller = new UsersController(_userService);
+    var result = controller.GetUser(1);
+    Assert.IsType<OkObjectResult>(result);
+}
+```

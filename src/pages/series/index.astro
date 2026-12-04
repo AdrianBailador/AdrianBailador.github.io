@@ -4,12 +4,13 @@ import PageLayout from "@layouts/PageLayout.astro"
 import TopLayout from "@layouts/TopLayout.astro"
 import BottomLayout from "@layouts/BottomLayout.astro"
 import Container from "@components/Container.astro"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES } from "@lib/i18n"
 
-const allPosts = (await getCollection("blog"))
-  .filter(p => !p.data.draft && p.data.series)
+const allPosts = filterByLocale(await getCollection("blog"), "en")
+  .filter(p => p.data.series)
   .sort((a, b) => (a.data.seriesPart ?? 0) - (b.data.seriesPart ?? 0))
 
-// Group by series name
 const seriesMap = allPosts.reduce((acc, post) => {
   const name = post.data.series!
   if (!acc[name]) acc[name] = []
@@ -18,16 +19,18 @@ const seriesMap = allPosts.reduce((acc, post) => {
 }, {} as Record<string, typeof allPosts>)
 
 const seriesList = Object.entries(seriesMap).sort(([a], [b]) => a.localeCompare(b))
+const strings = getUiStrings("en")
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/series", locale) }))
 ---
 
-<PageLayout title="Series" description="Collections of related articles on a single topic.">
+<PageLayout title={strings.series.metaTitle} description={strings.series.metaDescription} lang="en" alternates={alternates}>
   <TopLayout>
     <div class="animate">
       <Container size="md">
         <div class="space-y-1">
-          <h1 class="text-2xl font-semibold text-black dark:text-white">Series</h1>
+          <h1 class="text-2xl font-semibold text-black dark:text-white">{strings.series.heading}</h1>
           <p class="text-black/60 dark:text-white/60">
-            Multi-part articles on a single topic, from start to finish.
+            {strings.series.subtitle}
           </p>
         </div>
       </Container>
@@ -43,7 +46,7 @@ const seriesList = Object.entries(seriesMap).sort(([a], [b]) => a.localeCompare(
               <h2 class="text-base font-semibold text-black dark:text-white mb-4">
                 {name}
                 <span class="ml-2 text-xs font-normal text-black/40 dark:text-white/40 uppercase tracking-widest">
-                  {posts.length} {posts.length === 1 ? "part" : "parts"}
+                  {strings.series.partsCount(posts.length)}
                 </span>
               </h2>
               <ol class="space-y-3">
@@ -53,7 +56,7 @@ const seriesList = Object.entries(seriesMap).sort(([a], [b]) => a.localeCompare(
                       {post.data.seriesPart}
                     </span>
                     <a
-                      href={`/blog/${post.id}`}
+                      href={localizePath(`/blog/${post.data.slug}`, "en")}
                       class="group flex-1 p-3 border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 blend"
                     >
                       <div class="text-sm font-medium text-black dark:text-white group-hover:text-black dark:group-hover:text-white blend">

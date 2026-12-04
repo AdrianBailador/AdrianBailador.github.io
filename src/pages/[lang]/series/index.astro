@@ -1,0 +1,84 @@
+---
+import { getCollection } from "astro:content"
+import PageLayout from "@layouts/PageLayout.astro"
+import TopLayout from "@layouts/TopLayout.astro"
+import BottomLayout from "@layouts/BottomLayout.astro"
+import Container from "@components/Container.astro"
+import { getUiStrings } from "@i18n/ui"
+import { filterByLocale, localizePath, LOCALES, type Locale } from "@lib/i18n"
+
+export function getStaticPaths() {
+  const TRANSLATED_LOCALES = ["es", "fr", "de"] as const
+  return TRANSLATED_LOCALES.map((lang) => ({ params: { lang } }))
+}
+
+const lang = Astro.params.lang as Locale
+const allPosts = filterByLocale(await getCollection("blog"), lang)
+  .filter(p => p.data.series)
+  .sort((a, b) => (a.data.seriesPart ?? 0) - (b.data.seriesPart ?? 0))
+
+const seriesMap = allPosts.reduce((acc, post) => {
+  const name = post.data.series!
+  if (!acc[name]) acc[name] = []
+  acc[name].push(post)
+  return acc
+}, {} as Record<string, typeof allPosts>)
+
+const seriesList = Object.entries(seriesMap).sort(([a], [b]) => a.localeCompare(b))
+const strings = getUiStrings(lang)
+const alternates = LOCALES.map((locale) => ({ locale, href: localizePath("/series", locale) }))
+---
+
+<PageLayout title={strings.series.metaTitle} description={strings.series.metaDescription} lang={lang} alternates={alternates}>
+  <TopLayout>
+    <div class="animate">
+      <Container size="md">
+        <div class="space-y-1">
+          <h1 class="text-2xl font-semibold text-black dark:text-white">{strings.series.heading}</h1>
+          <p class="text-black/60 dark:text-white/60">
+            {strings.series.subtitle}
+          </p>
+        </div>
+      </Container>
+    </div>
+  </TopLayout>
+
+  <BottomLayout>
+    <div class="animate">
+      <Container size="md">
+        <div class="space-y-10">
+          {seriesList.map(([name, posts]) => (
+            <div>
+              <h2 class="text-base font-semibold text-black dark:text-white mb-4">
+                {name}
+                <span class="ml-2 text-xs font-normal text-black/40 dark:text-white/40 uppercase tracking-widest">
+                  {strings.series.partsCount(posts.length)}
+                </span>
+              </h2>
+              <ol class="space-y-3">
+                {posts.map(post => (
+                  <li class="flex items-start gap-3">
+                    <span class="shrink-0 mt-0.5 w-5 h-5 flex items-center justify-center rounded-full text-xs font-medium border border-black/20 dark:border-white/20 text-black/40 dark:text-white/40">
+                      {post.data.seriesPart}
+                    </span>
+                    <a
+                      href={localizePath(`/blog/${post.data.slug}`, lang)}
+                      class="group flex-1 p-3 border border-black/10 dark:border-white/15 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 blend"
+                    >
+                      <div class="text-sm font-medium text-black dark:text-white group-hover:text-black dark:group-hover:text-white blend">
+                        {post.data.title}
+                      </div>
+                      <div class="text-xs text-black/50 dark:text-white/50 mt-1 line-clamp-1">
+                        {post.data.summary}
+                      </div>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </Container>
+    </div>
+  </BottomLayout>
+</PageLayout>
