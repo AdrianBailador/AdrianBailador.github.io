@@ -32,6 +32,22 @@ describe("generateLocalizedId", () => {
     expect(id).toBe("my-post/fr")
     expect(data.lang).toBe("fr")
   })
+
+  it("handles a flat file with no parent folder (e.g. legal docs)", () => {
+    const data: Record<string, unknown> = {}
+    const id = generateLocalizedId({ entry: "terms.md", data })
+    expect(id).toBe("terms")
+    expect(data.lang).toBe("en")
+    expect(data.slug).toBe("terms")
+  })
+
+  it("handles a translated flat file", () => {
+    const data: Record<string, unknown> = {}
+    const id = generateLocalizedId({ entry: "terms.es.md", data })
+    expect(id).toBe("terms/es")
+    expect(data.lang).toBe("es")
+    expect(data.slug).toBe("terms")
+  })
 })
 
 describe("localizePath", () => {
