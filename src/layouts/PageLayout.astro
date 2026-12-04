@@ -5,24 +5,34 @@ import BaseHead from "@components/BaseHead.astro"
 import Header from "@components/Header.astro"
 import Footer from "@components/Footer.astro"
 import Drawer from "@components/Drawer.astro"
-const { title, description, image, ogType, publishedTime, structuredData } = Astro.props
+import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
+const { title, description, image, ogType, publishedTime, structuredData, alternates, lang = DEFAULT_LOCALE } = Astro.props as {
+  title: string
+  description: string
+  image?: string
+  ogType?: "website" | "article"
+  publishedTime?: Date
+  structuredData?: Record<string, unknown>
+  alternates?: { locale: Locale; href: string }[]
+  lang?: Locale
+}
 import { SITE } from "@consts"
 
 const pageTitle = title === SITE.TITLE ? title : `${title} | ${SITE.TITLE}`
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
-    <BaseHead title={pageTitle} description={description} image={image} ogType={ogType} publishedTime={publishedTime} structuredData={structuredData} />
+    <BaseHead title={pageTitle} description={description} image={image} ogType={ogType} publishedTime={publishedTime} structuredData={structuredData} alternates={alternates} />
   </head>
   <body>
-    <Header />
-    <Drawer />
+    <Header lang={lang} alternates={alternates} />
+    <Drawer lang={lang} alternates={alternates} />
     <main>
       <slot />
     </main>
-    <Footer />
+    <Footer lang={lang} />
     <AIWidget />
   </body>
 </html>
