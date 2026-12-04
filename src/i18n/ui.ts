@@ -9,6 +9,8 @@ export interface UiStrings {
     menu: string
     backToTop: string
     socialLink: (siteTitle: string, network: string) => string
+    language: string
+    notTranslatedYet: string
   }
   footer: {
     backToTop: string
@@ -93,6 +95,8 @@ const en: UiStrings = {
     menu: "Toggle drawer open and closed",
     backToTop: "Back to top of page",
     socialLink: (siteTitle, network) => `${siteTitle} on ${network}`,
+    language: "Change language",
+    notTranslatedYet: "Not translated yet",
   },
   footer: {
     backToTop: "Back to top",
@@ -181,6 +185,8 @@ const es: UiStrings = {
     menu: "Abrir o cerrar el menú",
     backToTop: "Volver arriba",
     socialLink: (siteTitle, network) => `${siteTitle} en ${network}`,
+    language: "Cambiar idioma",
+    notTranslatedYet: "Todavía no traducido",
   },
   footer: {
     backToTop: "Volver arriba",
@@ -269,6 +275,8 @@ const fr: UiStrings = {
     menu: "Ouvrir ou fermer le menu",
     backToTop: "Retour en haut de la page",
     socialLink: (siteTitle, network) => `${siteTitle} sur ${network}`,
+    language: "Changer de langue",
+    notTranslatedYet: "Pas encore traduit",
   },
   footer: {
     backToTop: "Retour en haut",
@@ -357,6 +365,8 @@ const de: UiStrings = {
     menu: "Menü öffnen oder schließen",
     backToTop: "Nach oben",
     socialLink: (siteTitle, network) => `${siteTitle} auf ${network}`,
+    language: "Sprache ändern",
+    notTranslatedYet: "Noch nicht übersetzt",
   },
   footer: {
     backToTop: "Nach oben",
