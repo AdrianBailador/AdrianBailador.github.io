@@ -4,40 +4,115 @@ import { LOCALES, type Locale } from "@lib/i18n"
 type Props = {
   currentLocale: Locale
   alternates: { locale: Locale; href: string }[]
+  labels: { language: string; notTranslatedYet: string }
 }
 
-const { currentLocale, alternates } = Astro.props
+const { currentLocale, alternates, labels } = Astro.props
 
-const LABELS: Record<Locale, string> = { en: "EN", es: "ES", fr: "FR", de: "DE" }
+const FLAGS: Record<Locale, string> = { en: "🇬🇧", es: "🇪🇸", fr: "🇫🇷", de: "🇩🇪" }
+const CODES: Record<Locale, string> = { en: "EN", es: "ES", fr: "FR", de: "DE" }
+const NAMES: Record<Locale, string> = { en: "English", es: "Español", fr: "Français", de: "Deutsch" }
 
 const byLocale = new Map(alternates.map((a) => [a.locale, a.href]))
 ---
 
-<div class="flex items-center gap-1 text-xs font-semibold uppercase">
-  {LOCALES.map((locale) => {
-    const href = byLocale.get(locale)
-    const isCurrent = locale === currentLocale
-    return href ? (
-      <a
-        href={href}
-        aria-current={isCurrent ? "true" : undefined}
-        class:list={[
-          "px-2 py-1 rounded transition-colors duration-300 ease-in-out",
-          isCurrent
-            ? "bg-black dark:bg-white text-white dark:text-black pointer-events-none"
-            : "hover:bg-black/5 dark:hover:bg-white/20",
-        ]}
-      >
-        {LABELS[locale]}
-      </a>
-    ) : (
-      <span
-        aria-disabled="true"
-        class="px-2 py-1 rounded text-black/25 dark:text-white/25 cursor-not-allowed"
-        title="Not translated yet"
-      >
-        {LABELS[locale]}
-      </span>
-    )
-  })}
+<div class="language-switcher relative">
+  <button
+    type="button"
+    aria-haspopup="true"
+    aria-expanded="false"
+    aria-label={labels.language}
+    class="language-switcher-button flex items-center gap-1.5 h-9 px-2.5 rounded-full text-xs font-semibold border border-black/10 dark:border-white/25 bg-transparent hover:bg-black/5 dark:hover:bg-white/20 transition-colors duration-300 ease-in-out"
+  >
+    <span aria-hidden="true" class="text-sm leading-none">{FLAGS[currentLocale]}</span>
+    <span>{CODES[currentLocale]}</span>
+    <svg class="size-3 stroke-current" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  </button>
+
+  <ul
+    role="menu"
+    class="language-switcher-menu hidden absolute right-0 top-full mt-2 min-w-40 py-1 rounded-xl border border-black/10 dark:border-white/25 bg-white dark:bg-black shadow-lg z-50"
+  >
+    {
+      LOCALES.map((locale) => {
+        const href = byLocale.get(locale)
+        const isCurrent = locale === currentLocale
+        return (
+          <li role="none">
+            {href ? (
+              <a
+                href={href}
+                role="menuitem"
+                aria-current={isCurrent ? "true" : undefined}
+                class:list={[
+                  "flex items-center gap-2 px-3 py-1.5 text-sm transition-colors duration-300 ease-in-out",
+                  isCurrent
+                    ? "bg-black dark:bg-white text-white dark:text-black pointer-events-none"
+                    : "hover:bg-black/5 dark:hover:bg-white/20",
+                ]}
+              >
+                <span aria-hidden="true" class="text-sm leading-none">{FLAGS[locale]}</span>
+                <span class="font-semibold">{CODES[locale]}</span>
+                <span class="text-black/50 dark:text-white/50">{NAMES[locale]}</span>
+              </a>
+            ) : (
+              <span
+                role="menuitem"
+                aria-disabled="true"
+                title={labels.notTranslatedYet}
+                class="flex items-center gap-2 px-3 py-1.5 text-sm text-black/25 dark:text-white/25 cursor-not-allowed"
+              >
+                <span aria-hidden="true" class="text-sm leading-none">{FLAGS[locale]}</span>
+                <span class="font-semibold">{CODES[locale]}</span>
+                <span>{NAMES[locale]}</span>
+              </span>
+            )}
+          </li>
+        )
+      })
+    }
+  </ul>
 </div>
+
+<script is:inline>
+  function initLanguageSwitchers() {
+    document.querySelectorAll(".language-switcher").forEach((root) => {
+      if (root.dataset.bound) return
+      root.dataset.bound = "true"
+
+      const button = root.querySelector(".language-switcher-button")
+      const menu = root.querySelector(".language-switcher-menu")
+      if (!button || !menu) return
+
+      function close() {
+        menu.classList.add("hidden")
+        button.setAttribute("aria-expanded", "false")
+      }
+
+      function open() {
+        document.querySelectorAll(".language-switcher-menu").forEach((m) => m.classList.add("hidden"))
+        menu.classList.remove("hidden")
+        button.setAttribute("aria-expanded", "true")
+      }
+
+      button.addEventListener("click", (event) => {
+        event.stopPropagation()
+        if (menu.classList.contains("hidden")) open()
+        else close()
+      })
+
+      document.addEventListener("click", (event) => {
+        if (!root.contains(event.target)) close()
+      })
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") close()
+      })
+    })
+  }
+
+  document.addEventListener("astro:after-swap", initLanguageSwitchers)
+  initLanguageSwitchers()
+</script>
