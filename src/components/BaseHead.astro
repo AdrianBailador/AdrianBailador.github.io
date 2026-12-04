@@ -1,4 +1,6 @@
 ---
+import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
+
 interface Props {
   title: string
   description: string
@@ -7,11 +9,12 @@ interface Props {
   ogType?: "website" | "article"
   publishedTime?: Date
   structuredData?: Record<string, unknown>
+  alternates?: { locale: Locale; href: string }[]
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site)
 
-const { title, description, image = "/adrian.jpg", ogTitle, ogType = "website", publishedTime, structuredData } = Astro.props
+const { title, description, image = "/adrian.jpg", ogTitle, ogType = "website", publishedTime, structuredData, alternates } = Astro.props
 
 // OG title: use raw article title if provided, otherwise strip the site suffix
 const resolvedOgTitle = ogTitle ?? title.replace(/\s*\|.*$/, "").trim()
@@ -20,6 +23,8 @@ const resolvedOgTitle = ogTitle ?? title.replace(/\s*\|.*$/, "").trim()
 const ogDescription = description.length > 155
   ? description.slice(0, 152) + "..."
   : description
+
+const xDefaultAlternate = alternates?.find((a) => a.locale === DEFAULT_LOCALE)
 ---
 
 <!-- Global Metadata -->
@@ -33,6 +38,14 @@ const ogDescription = description.length > 155
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
+
+<!-- Language alternates -->
+{alternates?.map((alt) => (
+  <link rel="alternate" hreflang={alt.locale} href={new URL(alt.href, Astro.site)} />
+))}
+{xDefaultAlternate && (
+  <link rel="alternate" hreflang="x-default" href={new URL(xDefaultAlternate.href, Astro.site)} />
+)}
 
 <!-- Primary Meta Tags -->
 <title>{title}</title>
