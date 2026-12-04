@@ -1,22 +1,26 @@
 ---
 import type { CollectionEntry } from "astro:content"
+import { DEFAULT_LOCALE, localizePath, type Locale } from "@lib/i18n"
+import { getUiStrings } from "@i18n/ui"
 
 type Props = {
   currentPost: CollectionEntry<"blog">
   seriesPosts: CollectionEntry<"blog">[]
+  lang?: Locale
 }
 
-const { currentPost, seriesPosts } = Astro.props
+const { currentPost, seriesPosts, lang = DEFAULT_LOCALE } = Astro.props
 const seriesName = currentPost.data.series!
+const strings = getUiStrings(lang)
 ---
 
 <div class="my-8 p-5 border border-black/15 dark:border-white/20 rounded-lg bg-black/[0.02] dark:bg-white/[0.02]">
   <p class="text-xs font-semibold uppercase tracking-widest text-black/40 dark:text-white/40 mb-4">
-    Series — {seriesName}
+    {strings.series.heading} — {seriesName}
   </p>
   <ol class="space-y-3">
     {seriesPosts.map((post) => {
-      const isCurrent = post.id === currentPost.id
+      const isCurrent = post.data.slug === currentPost.data.slug
       return (
         <li class="flex items-start gap-3">
           <span class:list={[
@@ -33,7 +37,7 @@ const seriesName = currentPost.data.series!
             </span>
           ) : (
             <a
-              href={`/blog/${post.id}`}
+              href={localizePath(`/blog/${post.data.slug}`, lang)}
               class="text-sm text-black/50 dark:text-white/50 hover:text-black hover:dark:text-white leading-snug blend"
             >
               {post.data.title}
