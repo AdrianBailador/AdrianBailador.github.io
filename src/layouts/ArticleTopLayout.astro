@@ -12,12 +12,12 @@ type Props = {
 }
 
 const { entry, lang = DEFAULT_LOCALE, sectionHref, sectionLabel } = Astro.props
-const { data, body } = entry
+const { collection, data, body } = entry
 const { title, summary, date } = data
 const strings = getUiStrings(lang)
 
-const demoUrl = entry.collection === "projects" ? data.demoUrl : null
-const repoUrl = entry.collection === "projects" ? data.repoUrl : null
+const demoUrl = collection === "projects" ? data.demoUrl : null
+const repoUrl = collection === "projects" ? data.repoUrl : null
 ---
 
 <div>
