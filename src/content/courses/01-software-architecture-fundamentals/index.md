@@ -10,6 +10,7 @@ lessons:
   - title: "Hexagonal Architecture: The Essentials"
     repoUrl: "https://github.com/AdrianBailador/hexagonal-architecture-dotnet10"
   - title: "Domain-Centric (Onion) Architecture"
+    repoUrl: "https://github.com/AdrianBailador/onion-architecture-dotnet10"
   - title: "MVC: What It Is and How It Works"
   - title: "The MVVM Pattern in 10 Minutes"
   - title: "Vertical Slice Architecture: An Honest Look"
@@ -170,9 +171,83 @@ Onion Architecture was one of the earlier formulations of "dependencies point in
 
 What it adds to the conversation that's worth keeping: the domain model shouldn't depend on infrastructure or framework concerns that shape how it's written. No `IRepository` interface sitting in the domain layer that's secretly shaped by a specific ORM. A genuinely neutral dependency doesn't break the rule by itself — the point isn't "zero NuGet packages," it's that nothing outside the domain gets to dictate its design.
 
-That closes the trio: Clean, Hexagonal, and Onion are the same Dependency Rule described three times, each adding its own vocabulary. From here the course moves to patterns that live inside those layers, starting with the one everyone already thinks they know.
+**Repository:** [onion-architecture-dotnet10](https://github.com/AdrianBailador/onion-architecture-dotnet10) — a .NET 10 library-loan API: `Domain` (entities + repository interfaces) at the center, `DomainServices` (`BorrowingPolicy`) one ring out, `Application` (use cases + `IClock`) next, then `Infrastructure` (EF Core) and `Api` (minimal APIs) on the outside. 20 tests, CI on every push.
 
-*Repository: coming soon.*
+### The extra ring, enforced, not just drawn
+
+Clean, Hexagonal, and Onion all draw the same inward-pointing boundary — they just name and subdivide it differently, and in practice any of the three can end up enforcing more than one internal restriction. Onion's specific contribution is naming an intermediate ring explicitly instead of folding it into a single "core": Domain Model, then Domain Services, each with its own line to defend. In this sample, `Domain` can't see `DomainServices`, and neither of them can see `Application` or `Infrastructure`.
+
+Repository interfaces live inside `Domain` itself here — `IBookRepository`, `IMemberRepository`, `ILoanRepository` — right next to the entities they persist. That's a common Onion placement, not a rule the style imposes: the real requirement is that the interface expresses something the business needs ("find the loans for this member"), not something a specific persistence technology needs ("give me an `IQueryable` so I can compose a LINQ query later"). Whether that interface sits in `Domain` or one ring further out is a design choice shaped by how the team thinks about the domain; what isn't negotiable is which direction it gets implemented from, and that it stays free of the trap Lesson 2 named — a repository interface shaped by a specific ORM isn't neutral anymore, no matter which ring it sits in. Two reflection tests make both boundaries non-negotiable regardless:
+
+```csharp
+[Fact]
+public void Domain_does_not_reference_any_outer_ring()
+{
+    var forbidden = new[]
+    {
+        "OnionArchitecture.DomainServices",
+        "OnionArchitecture.Application",
+        "OnionArchitecture.Infrastructure",
+        "Microsoft.EntityFrameworkCore",
+    };
+
+    var referenced = typeof(Book).Assembly.GetReferencedAssemblies().Select(a => a.Name);
+
+    Assert.DoesNotContain(referenced, name => forbidden.Any(f => name!.StartsWith(f)));
+}
+```
+
+`Domain` doesn't reference `DomainServices` at all — not even that one ring out. A second test holds `DomainServices` to the same bar against `Application` and `Infrastructure`. Neither test cares what the code inside those projects does; they fail the build the moment a `.csproj` gains a reference it shouldn't have, which costs a few seconds of CI time instead of a design review nobody scheduled.
+
+### Where the cross-entity rule lives, and why it isn't an Application Service
+
+The one rule worth protecting here can't honestly live on `Book`, `Member`, or `Loan` alone, because it needs all three to make a decision: a member can borrow a book only if that book has no active loan, the member has no overdue loan, and the member is under the active-loan limit. That's the shape "logic that combines entities" takes — and it's worth being precise about why that's a Domain Service and not an Application Service, since both sound like "the place business logic lives."
+
+The dividing line: `Evaluate` is a pure, deterministic decision made entirely from data already in hand — three entities and a date in, an approval or a reason out. No repository call, no clock read, no awareness that an HTTP request is even happening. The moment a use case needs to *gather* that data — fetch the book, fetch the member's loans, ask what today is — that's orchestration, and orchestration is `Application`'s job, not `DomainServices`'. `BorrowBookService` does exactly that gathering, then hands the result to `Evaluate`:
+
+```csharp
+public static class BorrowingPolicy
+{
+    public const int MaxActiveLoans = 3;
+
+    public static BorrowDecision Evaluate(
+        Member member, Book book,
+        IEnumerable<Loan> loansForBook, IEnumerable<Loan> loansForMember,
+        DateOnly today)
+    {
+        if (loansForBook.Any(loan => loan.IsActive))
+            return BorrowDecision.Denied($"'{book.Title}' is already on loan.");
+
+        var activeMemberLoans = loansForMember.Where(loan => loan.IsActive).ToList();
+
+        if (activeMemberLoans.Any(loan => loan.IsOverdue(today)))
+            return BorrowDecision.Denied($"{member.Name} has an overdue loan and cannot borrow more books.");
+
+        if (activeMemberLoans.Count >= MaxActiveLoans)
+            return BorrowDecision.Denied($"{member.Name} already has {MaxActiveLoans} active loans.");
+
+        return BorrowDecision.Approved();
+    }
+}
+```
+
+`BorrowDecision` — the small result type `Evaluate` returns, `IsApproved` plus an optional `Reason` — lives right next to `BorrowingPolicy` in `DomainServices`. That placement is what keeps the dependency pointing the right way: `Application` reads a plain record that `DomainServices` already owns, the same as it would read the return value of any other method, instead of `DomainServices` needing to know about some result type `Application` defined for its own convenience.
+
+`BorrowBookService`, in the Application ring, loads both loan lists and today's date, then hands them to `Evaluate` and does nothing else with the decision but act on it. `BorrowingPolicy` has no idea an EF Core `DbContext` exists three rings away — it only knows `Loan`, `Book`, and `Member`, which is what "domain service" is supposed to mean and rarely does in codebases where this kind of logic just ends up as a 40-line `if` block in a controller.
+
+### The bug that only shows up once a book comes back
+
+An early draft of `Evaluate` counted a member's loans like this: `memberLoans.Count() >= MaxActiveLoans`, full stop, no filtering first. It worked in every test that only ever gave a member loans they still held. The first member who returned three books and then tried to borrow a fourth got denied anyway, because the policy was counting their entire borrowing history, not their three *returned* loans against an otherwise-empty active count.
+
+```csharp
+var activeMemberLoans = loansForMember.Where(loan => loan.IsActive).ToList();
+```
+
+One `.Where` fixes it, and `BorrowingPolicyTests.Evaluate_counts_only_active_loans_not_the_members_full_history` pins the fix down: five returned loans, zero active ones, decision still approved. The honest caveat: this only works because `Loan.IsActive` is unambiguous (`ReturnedOn is null`). The moment "active" needs a more nuanced definition — a grace period, a renewal that extends the same loan instead of opening a new one — this policy and that test both need to grow with it, not just the property.
+
+A second, smaller boundary bug lived in `Loan.IsOverdue`: an early version compared `today >= DueDate`, which flagged a loan as overdue on the day it was due — the exact day a member might reasonably walk in to renew it. `LoanTests.Loan_due_today_is_not_overdue` asserts the due date itself is still fine; only the day after counts.
+
+That closes the trio: Clean, Hexagonal, and Onion are the same Dependency Rule described three times, each adding its own vocabulary and its own place to draw the next boundary. From here the course moves to patterns that live inside those layers, starting with the one everyone already thinks they know.
 
 ## 04. MVC: What It Is and How It Works
 
