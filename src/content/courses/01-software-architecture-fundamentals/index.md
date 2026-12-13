@@ -12,6 +12,7 @@ lessons:
   - title: "Domain-Centric (Onion) Architecture"
     repoUrl: "https://github.com/AdrianBailador/onion-architecture-dotnet10"
   - title: "MVC: What It Is and How It Works"
+    repoUrl: "https://github.com/AdrianBailador/mvc-pattern-dotnet10"
   - title: "The MVVM Pattern in 10 Minutes"
   - title: "Vertical Slice Architecture: An Honest Look"
   - title: "CQRS: Splitting Reads from Writes"
@@ -251,11 +252,80 @@ That closes the trio: Clean, Hexagonal, and Onion are the same Dependency Rule d
 
 ## 04. MVC: What It Is and How It Works
 
-Model-View-Controller predates almost every pattern in this course, and most people who say they're using it in a web API are actually using a Controller-Service-Repository split with no real "View" in sight — which is fine, but it's not MVC. The pattern's actual claim is narrower: the Controller mediates input, the Model owns state and behavior, the View renders it, and none of the three should know the internals of the other two.
+Model-View-Controller predates almost every pattern in this course, and most people who say they're using it in a web API are actually using a Controller-Service-Repository split with no real "View" in sight — which is fine, but it's not MVC. The pattern's actual claim is narrower: the Controller mediates input, the Model owns state and behavior, the View renders it, and the three collaborate through clear contracts instead of coupling to each other's internals — the Controller still picks a View and hands it data to render; the point isn't zero interaction between them, it's zero dependence on implementation detail.
 
 It's still the right default for anything with server-rendered pages or a tightly coupled UI layer. It stops being the right abstraction the moment your "business logic" starts leaking into controllers because there was never an explicit layer for it to live in instead.
 
-*Repository: coming soon.*
+**Repository:** [mvc-pattern-dotnet10](https://github.com/AdrianBailador/mvc-pattern-dotnet10) — a .NET 10 shopping-cart app, built as an actual ASP.NET Core MVC app: `Domain` (`Cart`, `CartItem`, `ICartRepository`) plays the Model's role here — state plus the rules that govern it — while `Infrastructure` (EF Core) persists it, and `Web` holds the Controllers and Razor Views. "Model" in MVC is a broader label than any one layer name; this sample just gives it a concrete home. 9 tests, CI on every push.
+
+### The boundary a Controller isn't supposed to cross
+
+"Depend on contracts, not internals" is easy to state and easy to violate the first time a Controller needs to save something, because the quickest fix is always to `new` up the EF Core repository right there and move on. This sample makes that boundary a build failure instead of a code-review comment:
+
+```csharp
+[Fact]
+public void Controllers_do_not_depend_on_infrastructure_types()
+{
+    var controllerTypes = typeof(CartController).Assembly.GetTypes()
+        .Where(t => t.Namespace == "MvcPattern.Web.Controllers");
+
+    foreach (var controller in controllerTypes)
+    {
+        foreach (var ctor in controller.GetConstructors())
+            foreach (var parameter in ctor.GetParameters())
+                Assert.False(LeaksInfrastructure(parameter.ParameterType));
+
+        // ...the same check against every field, method parameter, and return type.
+    }
+}
+```
+
+`CartController`'s constructor takes `ICartRepository` — an interface defined in `Domain` — not `EfCartRepository`. `Program.cs`, the composition root, is the only place in the whole solution that knows `EfCartRepository` exists.
+
+### Where the discount lives, and what the Controller is actually allowed to know
+
+The rule: buy 5 or more of the same product and that line gets a 15% discount. It lives on `CartItem`, in the Model, not in `CartController`:
+
+```csharp
+public bool HasBulkDiscount => Quantity >= BulkDiscountThreshold;
+
+public decimal LineTotal()
+{
+    var subtotal = UnitPrice * Quantity;
+    return HasBulkDiscount
+        ? subtotal * (1 - BulkDiscountPercentage)
+        : subtotal;
+}
+```
+
+`CartController` never computes a discount. It reads `item.HasBulkDiscount` to decide whether the View shows a badge, and it reads `item.LineTotal()` to display a number — the same two members it would call if it were a unit test. That does couple the Controller to `CartItem`'s shape, which isn't free — change those member names and the Controller breaks with them. For a small, tightly coupled MVC app like this one, that's a reasonable trade: the alternative is a second, parallel place where "is this item discounted" gets decided, which is worse. A larger app with multiple Controllers reading the same Model would want a dedicated view-model mapper instead of spreading that coupling across every Controller that touches `Cart`.
+
+### The bug that only showed up once a cart already existed
+
+This one wasn't staged for the lesson — it's what actually happened building the sample. `GetOrCreateAsync` saved a brand-new, empty cart to the database immediately, before any item existed. That seemed harmless: an empty cart with zero owned rows. But it left the cart tracked as `Unchanged`. The first time an item was added afterward and saved, `SaveChangesAsync` threw `DbUpdateConcurrencyException`: "Attempted to update or delete an entity that does not exist in the store" — the error EF Core raises when it expects to `UPDATE` a row that was never actually inserted.
+
+Inspecting `ChangeTracker.DebugView.LongView` at that point confirmed why: the new owned `CartItem` inside an `Unchanged` `Cart` was tracked as `Modified`, not `Added`. EF Core's change tracking derives a new entity's state from its parent's state when the parent is already tracked rather than re-deriving it from scratch (see [EF Core's change tracking docs](https://learn.microsoft.com/en-us/ef/core/change-tracking/)) — an `Unchanged` parent doesn't get the same "this subtree is new" treatment an `Added` parent does. The rule of thumb that actually matters: don't give EF Core a reason to treat an aggregate as "already there" before it has any content worth persisting.
+
+The fix removes the premature save entirely:
+
+```csharp
+public async Task<Cart> GetOrCreateAsync(Guid cartId, CancellationToken ct = default)
+{
+    var cart = await context.Carts.Include(c => c.Items)
+        .FirstOrDefaultAsync(c => c.Id == cartId, ct);
+
+    if (cart is not null)
+        return cart;
+
+    // Deliberately not saved here. A brand-new cart is only ever tracked as
+    // Added, never persisted empty — its first item is saved in the same insert.
+    var created = new Cart(cartId);
+    context.Carts.Add(created);
+    return created;
+}
+```
+
+A brand-new cart now stays `Added` until the Controller actually calls `SaveAsync`, which is the only place `SaveChangesAsync` runs. `EfCartRepositoryTests.A_newly_created_carts_first_item_survives_a_reload` reloads the cart through a fresh `DbContext` afterward and asserts the item is actually there — not just that the call didn't throw, which would have passed even with the bug still in place on an empty cart with no items added.
 
 ## 05. The MVVM Pattern in 10 Minutes
 
