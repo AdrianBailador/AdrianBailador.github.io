@@ -14,6 +14,7 @@ lessons:
   - title: "MVC: What It Is and How It Works"
     repoUrl: "https://github.com/AdrianBailador/mvc-pattern-dotnet10"
   - title: "The MVVM Pattern in 10 Minutes"
+    repoUrl: "https://github.com/AdrianBailador/mvvm-pattern-dotnet10"
   - title: "Vertical Slice Architecture: An Honest Look"
   - title: "CQRS: Splitting Reads from Writes"
   - title: "Event-Driven Architecture Explained"
@@ -333,7 +334,84 @@ Model-View-ViewModel's core idea is separating the View from presentation logic 
 
 The pitfall worth naming: a "ViewModel" that quietly accumulates business logic because it's the only class that's easy to unit test. If your ViewModel is making HTTP calls or applying business rules instead of exposing state for the View, it's stopped being a ViewModel and become an undeclared service layer.
 
-*Repository: coming soon.*
+**Repository:** [mvvm-pattern-dotnet10](https://github.com/AdrianBailador/mvvm-pattern-dotnet10) — a .NET 10 WPF expense-report app: `Domain` (`ExpenseReport`, `ExpenseEntry`, `IExpenseReportRepository`) plays the Model's role, `Infrastructure` (EF Core InMemory) persists it, `ViewModels` (`ExpenseReportViewModel`, built on CommunityToolkit.Mvvm) exposes state and commands, and `App` holds the WPF `View` bound to it. 10 tests, CI on every push — on `windows-latest` this time, since the View needs Windows to build.
+
+### The boundary a ViewModel isn't supposed to cross
+
+The same discipline Lesson 4 enforced on Controllers applies here, with the same quick-fix temptation: the moment a ViewModel needs to persist something, it's tempting to `new` up the EF Core repository right there instead of taking it as a dependency. A reflection test turns that into a CI failure instead of a design smell someone has to notice in review:
+
+```csharp
+[Fact]
+public void ViewModels_do_not_depend_on_infrastructure_types()
+{
+    var viewModelTypes = typeof(ExpenseReportViewModel).Assembly.GetTypes()
+        .Where(t => t.Namespace == "MvvmPattern.ViewModels");
+
+    foreach (var viewModel in viewModelTypes)
+    {
+        foreach (var ctor in viewModel.GetConstructors())
+            foreach (var parameter in ctor.GetParameters())
+                Assert.False(LeaksInfrastructure(parameter.ParameterType));
+
+        // ...the same check against every field, method parameter, and return type.
+    }
+}
+```
+
+`ExpenseReportViewModel`'s constructor takes `IExpenseReportRepository` — an interface defined in `Domain` — not `EfExpenseReportRepository`. The composition root in `App.xaml.cs` is the only place that knows the EF Core type exists at all, the same role `Program.cs` played for the Controller in Lesson 4.
+
+### Where the budget rule lives, and what the ViewModel is actually allowed to know
+
+The rule: a report can be submitted only if it has at least one entry and its total doesn't exceed its budget. Both checks live on `ExpenseReport` in `Domain`, not in the ViewModel:
+
+```csharp
+public bool IsOverBudget() => Total() > Budget;
+public bool CanSubmit() => _entries.Count > 0 && !IsOverBudget();
+```
+
+`ExpenseReportViewModel` doesn't recompute any of that. It hands that predicate straight to `SubmitCommand`, built with CommunityToolkit.Mvvm's `AsyncRelayCommand`:
+
+```csharp
+public IAsyncRelayCommand SubmitCommand { get; }
+
+public ExpenseReportViewModel(IExpenseReportRepository repository, ExpenseReport report)
+{
+    // ...
+    SubmitCommand = new AsyncRelayCommand(SubmitAsync, () => _report.CanSubmit());
+}
+```
+
+`() => _report.CanSubmit()` is the only thing `SubmitCommand` is told about when it's allowed to run — nothing wires it up to `_report` changing after construction, which is exactly what makes the bug below possible. The ViewModel also reads `IsOverBudget` directly to decide whether the View shows a warning. That's the part of MVVM worth repeating from the intro: the moment a ViewModel starts deciding *whether* a report is submittable instead of just *asking* the Model, it stops exposing state and starts duplicating a rule that already has one legitimate home.
+
+### The bug that only showed up once a button needed to re-enable itself
+
+This is the one that wasn't staged for the lesson. The first working draft of `AddEntry` added the entry to the domain report, updated `Entries`, and raised `PropertyChanged` for `Total` and `IsOverBudget` — all correct. Clicking "Add" in the running app, the Submit button enabled itself right on cue. The bug was invisible by hand.
+
+It wasn't invisible to a test that calls the ViewModel directly, with no UI events in between:
+
+```csharp
+[Fact]
+public void Adding_a_valid_entry_notifies_the_submit_commands_can_execute_state()
+{
+    var viewModel = CreateViewModel(budget: 100m);
+    var canExecuteChangedRaised = false;
+    viewModel.SubmitCommand.CanExecuteChanged += (_, _) => canExecuteChangedRaised = true;
+
+    viewModel.NewEntryDescription = "Taxi";
+    viewModel.NewEntryAmount = 40m;
+    viewModel.AddEntryCommand.Execute(null);
+
+    Assert.True(canExecuteChangedRaised);
+}
+```
+
+This failed on the first run. The confusing part: `SubmitCommand.CanExecute(null)` already returned the correct answer when called directly — the predicate re-evaluates every time it's invoked, bug or no bug. What was actually missing is the `CanExecuteChanged` *event*, the one a bound `Button` listens for to know it should bother re-querying `CanExecute` at all. Nothing in `AddEntry` was raising it.
+
+The reason this survived manual testing: WPF can re-query a command's `CanExecute` in response to ordinary UI activity — a focus change, a click, a keypress — which can mask a missing `NotifyCanExecuteChanged` call during interactive use. A test that only ever talks to the ViewModel skips all of that UI activity, so it caught the gap in the first run instead of leaving it to surface as a user occasionally needing to click somewhere unrelated before Submit would light up. The fix is one line, added where `Total` and `IsOverBudget` were already being re-announced:
+
+```csharp
+SubmitCommand.NotifyCanExecuteChanged();
+```
 
 ## 06. Vertical Slice Architecture: An Honest Look
 
