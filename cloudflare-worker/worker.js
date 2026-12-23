@@ -91,12 +91,12 @@ export default {
       `Be concise and friendly. Include the full URL of the recommended post(s) as plain text (no markdown, no parentheses around URLs).`;
 
     try {
-      const result = await env.AI.run("@cf/meta/llama-3.2-3b-instruct", {
+      const result = await env.AI.run("@cf/ibm-granite/granite-4.0-h-micro", {
         messages: [{ role: "user", content: prompt }],
         max_tokens: 512,
       });
 
-      const answer = result?.response ?? "No response received.";
+      const answer = result?.response ?? result?.choices?.[0]?.message?.content ?? "No response received.";
       return json({ answer }, 200, request);
 
     } catch (err) {
