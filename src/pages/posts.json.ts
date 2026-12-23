@@ -11,17 +11,17 @@ export const GET: APIRoute = async () => {
     ...posts.map(p => ({
       titulo: p.data.title,
       resumen: p.data.summary,
-      url: `/blog/${p.data.slug.toLowerCase()}`,
+      url: `/blog/${p.data.slug}/`,
     })),
     ...projects.map(p => ({
       titulo: p.data.title,
       resumen: p.data.summary,
-      url: `/projects/${p.data.slug.toLowerCase()}`,
+      url: `/projects/${p.data.slug}/`,
     })),
     ...courses.map(p => ({
       titulo: p.data.title,
       resumen: p.data.summary,
-      url: `/courses/${p.data.slug.toLowerCase()}`,
+      url: `/courses/${p.data.slug}/`,
     })),
   ].sort((a, b) => a.titulo.localeCompare(b.titulo))
 
