@@ -1,29 +1,59 @@
-<style>
+<style is:global>
+  /* This component injects its response (chips, link cards, typing dots) via
+     innerHTML at runtime, which Astro's style scoping can't reach — so these
+     rules are global on purpose. Every selector below is scoped to this
+     widget's own ids/ai- prefixed classes to avoid colliding with the rest
+     of the site. */
   #aiWidgetBtn {
     position: fixed;
     bottom: 24px;
     right: 24px;
     width: 56px;
     height: 56px;
-    background: linear-gradient(135deg, #4f6ef7, #7c5cf7);
+    background: linear-gradient(135deg, #0A84FF, #5E5CFF 55%, #BF5AF2);
     color: #fff;
     border-radius: 9999px;
     border: none;
     cursor: pointer;
     z-index: 1000;
-    box-shadow: 0 6px 20px rgba(79,110,247,0.45);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 8px 24px rgba(94, 92, 255, 0.4);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
     font-size: 1.4rem;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  #aiWidgetBtn:hover { transform: scale(1.07); box-shadow: 0 8px 26px rgba(79,110,247,0.55); }
+  #aiWidgetBtn::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: inherit;
+    background: inherit;
+    opacity: 0.55;
+    z-index: -1;
+    animation: aiGlow 2.8s ease-in-out infinite;
+  }
+  @keyframes aiGlow {
+    0%, 100% { transform: scale(1); opacity: 0.45; }
+    50%      { transform: scale(1.18); opacity: 0; }
+  }
+  #aiWidgetBtn:hover { transform: scale(1.08); box-shadow: 0 10px 30px rgba(94, 92, 255, 0.5); }
+  #aiWidgetBtn:active { transform: scale(0.94); }
   #aiWidgetBtn .icon-close { display: none; }
   #aiWidgetBtn.open .icon-ask { display: none; }
   #aiWidgetBtn.open .icon-close { display: block; }
 
   #aiPanel {
+    --ai-surface: rgba(255, 255, 255, 0.72);
+    --ai-border: rgba(0, 0, 0, 0.08);
+    --ai-text: #1d1d1f;
+    --ai-text-secondary: #6e6e73;
+    --ai-fill: rgba(118, 118, 128, 0.12);
+    --ai-fill-strong: rgba(118, 118, 128, 0.18);
+    --ai-accent: #0a7cff;
+    --ai-accent-bg: rgba(10, 132, 255, 0.1);
+    --ai-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+
     display: none;
     position: fixed;
     bottom: 92px;
@@ -32,146 +62,230 @@
     width: 380px;
     max-width: calc(100vw - 32px);
   }
+  html.dark #aiPanel {
+    --ai-surface: rgba(30, 30, 32, 0.78);
+    --ai-border: rgba(255, 255, 255, 0.1);
+    --ai-text: #f5f5f7;
+    --ai-text-secondary: #98989d;
+    --ai-fill: rgba(118, 118, 128, 0.24);
+    --ai-fill-strong: rgba(118, 118, 128, 0.32);
+    --ai-accent: #64b5ff;
+    --ai-accent-bg: rgba(10, 132, 255, 0.2);
+    --ai-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
   #aiPanel.active {
     display: block;
-    animation: aiPanelIn 0.22s ease-out;
+    animation: aiPanelIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   @keyframes aiPanelIn {
-    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    from { opacity: 0; transform: translateY(16px) scale(0.95); }
     to   { opacity: 1; transform: translateY(0) scale(1); }
   }
 
   #aiPanelContent {
-    background: #16162a;
-    color: #e1e1e1;
-    border-radius: 18px;
-    border: 1px solid #2a2a4a;
-    box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+    background: var(--ai-surface);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    color: var(--ai-text);
+    border-radius: 22px;
+    border: 1px solid var(--ai-border);
+    box-shadow: var(--ai-shadow);
     overflow: hidden;
     display: flex;
     flex-direction: column;
     max-height: 70vh;
   }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    #aiPanelContent { background: var(--ai-text) ; }
+    html:not(.dark) #aiPanelContent { background: #fbfbfd; }
+    html.dark #aiPanelContent { background: #1c1c1e; }
+  }
 
   #aiPanelHeader {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 12px;
     padding: 16px 18px;
-    background: linear-gradient(135deg, #4f6ef7, #7c5cf7);
+    border-bottom: 1px solid var(--ai-border);
+  }
+  #aiPanelBadge {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0A84FF, #5E5CFF 55%, #BF5AF2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    box-shadow: 0 4px 12px rgba(94, 92, 255, 0.35);
   }
   #aiPanelHeader h2 {
     font-size: 0.95rem;
     font-weight: 600;
-    color: #fff;
+    color: var(--ai-text);
     margin: 0;
   }
   #aiPanelHeader span {
     display: block;
-    font-size: 0.75rem;
-    color: rgba(255,255,255,0.8);
-    margin-top: 2px;
+    font-size: 0.78rem;
+    color: var(--ai-text-secondary);
+    margin-top: 1px;
   }
   #closePanel {
-    background: rgba(255,255,255,0.15);
-    color: #fff;
+    margin-left: auto;
+    background: var(--ai-fill);
+    color: var(--ai-text-secondary);
     border: none;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     border-radius: 9999px;
-    font-size: 16px;
-    line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, color 0.2s, transform 0.15s;
   }
-  #closePanel:hover { background: rgba(255,255,255,0.3); }
+  #closePanel:hover { background: var(--ai-fill-strong); color: var(--ai-text); }
+  #closePanel:active { transform: scale(0.9); }
+  #closePanel svg { width: 14px; height: 14px; }
 
   #aiPanelBody {
     padding: 16px;
     overflow-y: auto;
+    scrollbar-width: thin;
   }
+
+  #aiSuggestions {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 12px;
+    scrollbar-width: none;
+  }
+  #aiSuggestions::-webkit-scrollbar { display: none; }
+  #aiSuggestions.ai-hidden { display: none; }
+  .ai-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+    background: var(--ai-fill);
+    color: var(--ai-text);
+    border: 1px solid transparent;
+    padding: 7px 13px;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+  }
+  .ai-chip:hover { background: var(--ai-fill-strong); }
+  .ai-chip:active { transform: scale(0.95); }
 
   #queryWrap {
     display: flex;
+    align-items: center;
     gap: 8px;
     min-width: 0;
+    background: var(--ai-fill);
+    border-radius: 9999px;
+    padding: 4px 4px 4px 14px;
+    transition: box-shadow 0.2s;
   }
+  #queryWrap:focus-within { box-shadow: 0 0 0 3px var(--ai-accent-bg); }
   #userQuery {
     flex: 1;
     min-width: 0;
-    background: #20203a;
-    color: #fff;
-    padding: 10px 14px;
-    border-radius: 10px;
-    border: 1px solid #333;
+    background: transparent;
+    color: var(--ai-text);
+    padding: 8px 0;
+    border: none;
     font-size: 0.9rem;
     outline: none;
-    transition: border-color 0.2s;
   }
-  #userQuery:focus { border-color: #7c9ef8; }
+  #userQuery::placeholder { color: var(--ai-text-secondary); }
 
   #askBtn {
-    padding: 10px 16px;
-    background: #4f6ef7;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: linear-gradient(135deg, #0A84FF, #5E5CFF 55%, #BF5AF2);
     color: #fff;
     border: none;
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 500;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    transition: background 0.2s, opacity 0.2s;
-    white-space: nowrap;
-    flex-shrink: 0;
+    transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
   }
-  #askBtn:hover:not(:disabled) { background: #3a57d4; }
-  #askBtn:disabled { opacity: 0.5; cursor: default; }
+  #askBtn:hover:not(:disabled) { transform: scale(1.08); }
+  #askBtn:active:not(:disabled) { transform: scale(0.92); }
+  #askBtn:disabled { opacity: 0.45; cursor: default; }
+  #askBtn svg { width: 16px; height: 16px; }
 
   #aiResponse {
-    background: #111128;
-    padding: 12px;
+    background: var(--ai-fill);
+    color: var(--ai-text);
+    padding: 0;
+    margin-top: 0;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    border-radius: 14px;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    transition: max-height 0.35s cubic-bezier(0.34, 1.1, 0.64, 1), opacity 0.25s, margin-top 0.35s, padding 0.35s;
+  }
+  #aiResponse.visible {
     margin-top: 12px;
-    max-height: 280px;
+    padding: 13px 14px;
+    max-height: 320px;
+    opacity: 1;
     overflow-y: auto;
-    border: 1px solid #2a2a4a;
-    border-radius: 10px;
-    white-space: pre-wrap;
-    font-size: 0.85rem;
-    line-height: 1.6;
-    display: none;
-  }
-  #aiResponse.visible { display: block; }
-  #aiResponse a {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 6px 12px;
-    background: #2a2a5a;
-    color: #a8bfff;
-    border: 1px solid #4a5aaf;
-    border-radius: 6px;
-    text-decoration: none;
-    font-size: 0.85rem;
-    font-weight: 500;
-    word-break: break-all;
-    transition: background 0.2s, color 0.2s;
-  }
-  #aiResponse a:hover {
-    background: #3a3a7a;
-    color: #fff;
-    border-color: #7c9ef8;
   }
 
-  .ai-spinner {
-    display: inline-block;
-    width: 13px; height: 13px;
-    border: 2px solid #ffffff44;
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
+  .ai-error { color: #ff6961; margin: 0; }
+
+  .ai-link-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 6px 0 0;
+    padding: 7px 12px;
+    background: var(--ai-accent-bg);
+    color: var(--ai-accent);
+    border-radius: 9999px;
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: background 0.2s, transform 0.15s;
     vertical-align: middle;
-    margin-right: 5px;
   }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  .ai-link-card:hover { background: var(--ai-fill-strong); transform: translateY(-1px); }
+  .ai-link-card .ai-link-arrow { width: 13px; height: 13px; flex-shrink: 0; }
+
+  .ai-typing {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+  }
+  .ai-typing span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ai-text-secondary);
+    opacity: 0.35;
+    animation: aiTypingBounce 1.1s infinite;
+  }
+  .ai-typing span:nth-child(2) { animation-delay: 0.15s; }
+  .ai-typing span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes aiTypingBounce {
+    0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+    40%           { opacity: 1;   transform: translateY(-3px); }
+  }
 
   /* Mobile: dock as a bottom sheet instead of a floating corner card */
   @media (max-width: 640px) {
@@ -183,7 +297,7 @@
       width: 100%;
       max-width: 100%;
     }
-    #aiPanel.active { animation: aiPanelInMobile 0.22s ease-out; }
+    #aiPanel.active { animation: aiPanelInMobile 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
     @keyframes aiPanelInMobile {
       from { opacity: 0; transform: translateY(100%); }
       to   { opacity: 1; transform: translateY(0); }
@@ -200,7 +314,7 @@
   }
 </style>
 
-<button id="aiWidgetBtn" aria-label="Open blog assistant">
+<button id="aiWidgetBtn" aria-label="Open site assistant">
   <span class="icon-ask">✨</span>
   <span class="icon-close">✕</span>
 </button>
@@ -208,14 +322,26 @@
 <div id="aiPanel" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
   <div id="aiPanelContent">
     <div id="aiPanelHeader">
+      <div id="aiPanelBadge">✨</div>
       <div>
-        <h2 id="aiTitle">✨ Blog Assistant</h2>
-        <span>Ask about any post on the blog</span>
+        <h2 id="aiTitle">Site Assistant</h2>
+        <span>Posts, courses &amp; projects — just ask</span>
       </div>
-      <button id="closePanel" aria-label="Close">&times;</button>
+      <button id="closePanel" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
     </div>
 
     <div id="aiPanelBody">
+      <div id="aiSuggestions">
+        <button type="button" class="ai-chip" data-q="What courses do you offer?">🎓 Courses</button>
+        <button type="button" class="ai-chip" data-q="Show me some of your side projects">🚀 Projects</button>
+        <button type="button" class="ai-chip" data-q="Posts about design patterns">🧩 Patterns</button>
+        <button type="button" class="ai-chip" data-q="Performance tips for .NET">⚡ Performance</button>
+      </div>
+
       <div id="queryWrap">
         <input
           id="userQuery"
@@ -223,7 +349,12 @@
           placeholder="e.g. async programming, Docker, C#…"
           autocomplete="off"
         />
-        <button id="askBtn">Ask</button>
+        <button id="askBtn" aria-label="Ask">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"/>
+            <path d="M12 5l7 7-7 7"/>
+          </svg>
+        </button>
       </div>
 
       <div id="aiResponse" aria-live="polite"></div>
@@ -235,35 +366,53 @@
   // ⚠️ Replace with your Cloudflare Worker URL after deploying
   const WORKER_URL = "https://blog-ai-assistant.adrianbailador.workers.dev";
 
-  const linkStyle = `
-    display:inline-block;
-    margin:8px 4px 0;
-    padding:6px 14px;
-    background:#2a2a5a;
-    color:#a8bfff;
-    border:1px solid #4a5aaf;
-    border-radius:6px;
-    text-decoration:none;
-    font-size:0.85rem;
-    font-weight:500;
-    word-break:break-all;
-  `.replace(/\s+/g, " ").trim();
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+  }
 
-  const linkHover = `onmouseover="this.style.background='#3a3a7a';this.style.color='#fff';this.style.borderColor='#7c9ef8'" onmouseout="this.style.background='#2a2a5a';this.style.color='#a8bfff';this.style.borderColor='#4a5aaf'"`;
+  function categoryEmoji(url) {
+    if (/\/courses\//.test(url)) return "🎓";
+    if (/\/projects\//.test(url)) return "🚀";
+    if (/\/blog\//.test(url)) return "📝";
+    return "🔗";
+  }
 
-  function makeLink(url, label) {
-    return `<a href="${url}" target="_blank" rel="noopener" style="${linkStyle}" ${linkHover}>${label}</a>`;
+  // Turns a post url like "/courses/01-software-architecture-fundamentals/"
+  // into a short, readable label: "Software Architecture Fundamentals".
+  function prettifyUrl(url) {
+    try {
+      const path = new URL(url).pathname;
+      const segment = path.split("/").filter(Boolean).pop() || path;
+      const cleaned = segment.replace(/^\d+[-_]?/, "").replace(/[-_]+/g, " ").trim();
+      const source = cleaned || segment;
+      return source.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1));
+    } catch {
+      return url;
+    }
+  }
+
+  function makeLinkCard(url, label) {
+    const emoji = categoryEmoji(url);
+    const text = label && !/^https?:\/\//.test(label) ? label : prettifyUrl(url);
+    return `<a class="ai-link-card" href="${url}" target="_blank" rel="noopener">` +
+      `<span class="ai-link-emoji">${emoji}</span>` +
+      `<span class="ai-link-text">${escapeHtml(text)}</span>` +
+      `<svg class="ai-link-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>` +
+      `</a>`;
   }
 
   function linkify(text) {
+    const escaped = escapeHtml(text);
     // 1. Markdown links [label](url)
-    let result = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
-      (_, label, url) => makeLink(url, label)
+    let result = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
+      (_, label, url) => makeLinkCard(url, label)
     );
     // 2. Bare URLs — strip trailing punctuation
-    result = result.replace(/(?<!href=")(https?:\/\/[^\s<>"']+)/g, url => {
+    result = result.replace(/(?<!href=")(https?:\/\/[^\s<>"']+)/g, (url) => {
       const clean = url.replace(/[).,!?]+$/, "");
-      return makeLink(clean, clean);
+      return makeLinkCard(clean, null);
     });
     // 3. Line breaks
     result = result.replace(/\n/g, "<br>");
@@ -274,13 +423,14 @@
     let posts = [];
     fetch("/posts.json").then(r => r.json()).then(d => { posts = d; }).catch(() => {});
 
-    const widgetBtn   = document.getElementById("aiWidgetBtn");
-    const panel       = document.getElementById("aiPanel");
+    const widgetBtn    = document.getElementById("aiWidgetBtn");
+    const panel        = document.getElementById("aiPanel");
     const panelContent = document.getElementById("aiPanelContent");
-    const closeBtn    = document.getElementById("closePanel");
-    const askBtn      = document.getElementById("askBtn");
-    const queryInput  = document.getElementById("userQuery");
-    const responseBox = document.getElementById("aiResponse");
+    const closeBtn     = document.getElementById("closePanel");
+    const askBtn       = document.getElementById("askBtn");
+    const queryInput   = document.getElementById("userQuery");
+    const responseBox  = document.getElementById("aiResponse");
+    const suggestions  = document.getElementById("aiSuggestions");
 
     function openPanel() {
       panel.classList.add("active");
@@ -299,6 +449,13 @@
     closeBtn.addEventListener("click", closePanel);
     queryInput.addEventListener("keydown", e => { if (e.key === "Enter") askBtn.click(); });
 
+    suggestions.querySelectorAll(".ai-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        queryInput.value = chip.dataset.q || chip.textContent.trim();
+        askBtn.click();
+      });
+    });
+
     document.addEventListener("click", (e) => {
       if (!panel.classList.contains("active")) return;
       if (panelContent.contains(e.target) || widgetBtn.contains(e.target)) return;
@@ -313,9 +470,10 @@
       if (!query) { queryInput.focus(); return; }
 
       askBtn.disabled = true;
-      askBtn.innerHTML = '<span class="ai-spinner"></span>';
-      responseBox.classList.remove("visible");
-      responseBox.textContent = "";
+      queryInput.disabled = true;
+      suggestions.classList.add("ai-hidden");
+      responseBox.innerHTML = '<div class="ai-typing"><span></span><span></span><span></span></div>';
+      responseBox.classList.add("visible");
 
       try {
         const res = await fetch(WORKER_URL, {
@@ -327,18 +485,16 @@
         const data = await res.json();
 
         if (!res.ok) {
-          responseBox.textContent = "❌ " + (data.error || `Error ${res.status}`);
+          responseBox.innerHTML = `<p class="ai-error">⚠️ ${escapeHtml(data.error || `Error ${res.status}`)}</p>`;
         } else {
           responseBox.innerHTML = linkify(data.answer);
         }
-        responseBox.classList.add("visible");
 
       } catch (err) {
-        responseBox.textContent = "❌ Network error: " + err.message;
-        responseBox.classList.add("visible");
+        responseBox.innerHTML = `<p class="ai-error">⚠️ Network error: ${escapeHtml(err.message)}</p>`;
       } finally {
         askBtn.disabled = false;
-        askBtn.innerHTML = "Ask";
+        queryInput.disabled = false;
       }
     });
   })();
