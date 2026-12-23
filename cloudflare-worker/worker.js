@@ -36,11 +36,20 @@ function truncate(text, maxLength) {
   return text.slice(0, maxLength - 1).trimEnd() + "…";
 }
 
+// Extra words injected into the match haystack so a query like "what
+// courses do you offer?" can find the one course even though its title
+// and summary never say the word "course".
+function typeKeywords(url) {
+  if (url.startsWith("/courses/")) return "course courses lesson lessons curriculum tutorial class";
+  if (url.startsWith("/projects/")) return "project projects app demo repo repository side-project";
+  return "post article blog";
+}
+
 function pickRelevantPosts(posts, query, limit) {
   const terms = query.toLowerCase().split(/\s+/).filter(t => t.length > 1);
 
   const scored = posts.map(p => {
-    const haystack = `${p.titulo} ${p.resumen}`.toLowerCase();
+    const haystack = `${p.titulo} ${p.resumen} ${typeKeywords(p.url)}`.toLowerCase();
     const score = terms.reduce((sum, term) => sum + (haystack.includes(term) ? 1 : 0), 0);
     return { post: p, score };
   });
@@ -51,7 +60,23 @@ function pickRelevantPosts(posts, query, limit) {
   // instead of sending everything.
   const chosen = matched.length > 0 ? matched : scored;
 
-  return chosen.slice(0, limit).map(s => s.post);
+  let picks = chosen.slice(0, limit).map(s => s.post);
+
+  // With ~80 blog posts but only a handful of courses/projects, a query that
+  // explicitly asks about one of those kinds can still lose the keyword-score
+  // race to incidental substring matches elsewhere in the much bigger blog
+  // catalog. Guarantee at least one matching item of the asked-about kind.
+  const lowerQuery = query.toLowerCase();
+  const ensureKind = (prefix, wordPattern) => {
+    if (!wordPattern.test(lowerQuery)) return;
+    if (picks.some(p => p.url.startsWith(prefix))) return;
+    const candidate = posts.find(p => p.url.startsWith(prefix));
+    if (candidate) picks = [candidate, ...picks].slice(0, limit);
+  };
+  ensureKind("/courses/", /\bcourses?\b/);
+  ensureKind("/projects/", /\bprojects?\b/);
+
+  return picks;
 }
 
 export default {
@@ -82,18 +107,24 @@ export default {
     // relevant ones (falling back to a slice of everything for vague queries).
     const relevantPosts = pickRelevantPosts(posts, query, 12);
 
+    const typeOf = (url) =>
+      url.startsWith("/courses/") ? "course" :
+      url.startsWith("/projects/") ? "project" : "blog post";
+
     const prompt =
-      `You are a helpful assistant for Adrián Bailador's .NET and C# developer blog.\n` +
-      `The user is looking for blog posts. Recommend the most relevant ones based on their query.\n\n` +
-      `Available posts:\n` +
-      relevantPosts.map(p => `- "${p.titulo}": ${truncate(p.resumen, 160)} → https://adrianbailador.github.io${p.url}`).join("\n") +
+      `You are a helpful assistant for Adrián Bailador's .NET and C# developer website.\n` +
+      `The site has three kinds of content: blog posts, courses, and side projects.\n` +
+      `Recommend the most relevant items based on the user's query, whatever their kind.\n\n` +
+      `Available content:\n` +
+      relevantPosts.map(p => `- [${typeOf(p.url)}] "${p.titulo}": ${truncate(p.resumen, 160)} → https://adrianbailador.github.io${p.url}`).join("\n") +
       `\n\nUser query: "${query}"\n\n` +
-      `Be concise and friendly. Include the full URL of the recommended post(s) as plain text (no markdown, no parentheses around URLs).`;
+      `Be concise and friendly. Include the full URL of the recommended item(s) as plain text (no markdown, no parentheses around URLs).`;
 
     try {
       const result = await env.AI.run("@cf/ibm-granite/granite-4.0-h-micro", {
         messages: [{ role: "user", content: prompt }],
         max_tokens: 512,
+        temperature: 0.2,
       });
 
       const answer = result?.response ?? result?.choices?.[0]?.message?.content ?? "No response received.";
