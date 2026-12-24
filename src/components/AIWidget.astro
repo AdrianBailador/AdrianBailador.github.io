@@ -291,11 +291,15 @@
   @media (max-width: 640px) {
     #aiWidgetBtn { bottom: 16px; right: 16px; width: 52px; height: 52px; }
     #aiPanel {
-      bottom: 0;
       right: 0;
       left: 0;
       width: 100%;
       max-width: 100%;
+      /* JS keeps --ai-keyboard-inset in sync with the on-screen keyboard's
+         height, so the sheet rises above it instead of being covered by
+         it. Defaults to 0 (flush with the bottom) when there's no keyboard. */
+      bottom: var(--ai-keyboard-inset, 0px);
+      transition: bottom 0.15s ease-out;
     }
     #aiPanel.active { animation: aiPanelInMobile 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
     @keyframes aiPanelInMobile {
@@ -432,14 +436,38 @@
     const responseBox  = document.getElementById("aiResponse");
     const suggestions  = document.getElementById("aiSuggestions");
 
+    // On the mobile bottom-sheet layout, the panel is pinned to the bottom
+    // of the full layout viewport. Opening the on-screen keyboard only
+    // shrinks the *visual* viewport, so without this the sheet's lower
+    // content (the response, below the input) ends up hidden behind the
+    // keyboard. Track the keyboard's height and feed it back as an inset
+    // the sheet rises above.
+    function syncKeyboardInset() {
+      if (!window.visualViewport) return;
+      if (!panel.classList.contains("active")) {
+        panel.style.removeProperty("--ai-keyboard-inset");
+        return;
+      }
+      const vv = window.visualViewport;
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      panel.style.setProperty("--ai-keyboard-inset", `${inset}px`);
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncKeyboardInset);
+      window.visualViewport.addEventListener("scroll", syncKeyboardInset);
+    }
+
     function openPanel() {
       panel.classList.add("active");
       widgetBtn.classList.add("open");
       queryInput.focus();
+      syncKeyboardInset();
     }
     function closePanel() {
       panel.classList.remove("active");
       widgetBtn.classList.remove("open");
+      panel.style.removeProperty("--ai-keyboard-inset");
     }
     function togglePanel() {
       panel.classList.contains("active") ? closePanel() : openPanel();
