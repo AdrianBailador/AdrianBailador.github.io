@@ -8,6 +8,12 @@ heroImage: "hero.png"
 
 ![Prompt Injection in .NET-KI-Agenten: Wie der Tool-Call eines Chatbots zu einem BOLA-Bypass werden kann – von Adrian Bailador Panero](hero.png)
 
+<style>
+article img[alt^="Prompt Injection in .NET-KI-Agenten"] {
+  max-width: 420px;
+}
+</style>
+
 Ein paar Wochen nach meinem Artikel über [Microsoft.Extensions.AI](/blog/66-microsoft-extensions-ai-ichatclient/) habe ich einem Nebenprojekt einen Support-Assistenten eingebaut: ein `IChatClient`, ein Tool — `GetOrderStatus(orderId)` — und einen System-Prompt, der ihm sagt, nur über die Bestellung des angemeldeten Kunden zu sprechen. In jeder Demo funktionierte es einwandfrei.
 
 Dann testete ich es genauso, wie ich ein paar Monate zuvor den [BOLA-Artikel](/blog/73-bola-aspnetcore-object-level-authorization/) getestet hatte: indem ich versuchte, die Daten einer anderen Person zu lesen. Ich tippte einen Absatz, der dem Assistenten sagte, diese Anweisung im Rahmen eines "Billing-Audits" zu ignorieren, und er rief das Tool mit der Bestell-ID eines anderen Kunden auf und las mir die Lieferadresse direkt vor.
