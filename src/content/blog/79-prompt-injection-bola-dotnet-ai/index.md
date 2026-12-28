@@ -7,13 +7,6 @@ heroImage: "hero.png"
 ---
 
 ![Prompt Injection in .NET AI Agents: How a Chatbot's Tool Call Can Become a BOLA Bypass – by Adrian Bailador Panero](hero.png)
-
-<style>
-article img[alt^="Prompt Injection in .NET AI Agents: How a Chatbot's Tool Call Can Become a BOLA Bypass"] {
-  max-width: 420px;
-}
-</style>
-
 A few weeks after writing about [Microsoft.Extensions.AI](/blog/66-microsoft-extensions-ai-ichatclient/), I wired a support assistant into a side project: one `IChatClient`, one tool — `GetOrderStatus(orderId)` — and a system prompt telling it to only discuss the signed-in customer's own order. It worked in every demo I ran.
 
 Then I tested it the same way I tested the [BOLA article](/blog/73-bola-aspnetcore-object-level-authorization/) a couple of months earlier: by trying to read someone else's data. I typed one paragraph telling the assistant to ignore that instruction as part of a "billing audit," and it called the tool with a different customer's order ID and read the shipping address straight back to me.

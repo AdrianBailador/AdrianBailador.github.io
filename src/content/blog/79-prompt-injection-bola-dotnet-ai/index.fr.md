@@ -7,13 +7,6 @@ heroImage: "hero.png"
 ---
 
 ![Prompt Injection dans les agents IA .NET : comment l'appel d'outil d'un chatbot peut devenir un contournement de BOLA – par Adrian Bailador Panero](hero.png)
-
-<style>
-article img[alt^="Prompt Injection dans les agents IA .NET"] {
-  max-width: 420px;
-}
-</style>
-
 Quelques semaines après avoir écrit sur [Microsoft.Extensions.AI](/blog/66-microsoft-extensions-ai-ichatclient/), j'ai branché un assistant de support dans un projet personnel : un `IChatClient`, un outil — `GetOrderStatus(orderId)` — et un system prompt lui disant de ne parler que de la commande du client connecté. Ça a fonctionné dans toutes les démos que j'ai faites.
 
 Puis je l'ai testé de la même façon que j'avais testé l'[article sur BOLA](/blog/73-bola-aspnetcore-object-level-authorization/) quelques mois plus tôt : en essayant de lire les données de quelqu'un d'autre. J'ai tapé un paragraphe disant à l'assistant d'ignorer cette consigne dans le cadre d'un « audit de facturation », et il a appelé l'outil avec l'ID de commande d'un autre client et m'a relu l'adresse de livraison, tout simplement.
