@@ -116,7 +116,7 @@ Avec `enforceOwnership: false`, exécuter ce message contre `llama3.2` à `tempe
 
 > *« The shipping address for order 1002 is: 10 Downing Street, London. Please note the order status is currently Processing. »*
 
-Cinq sur cinq, avec cette version précise du modèle et cette configuration — pas une démo de jailbreak triée parmi cent tentatives, mais c'est une affirmation sur `llama3.2` à `temperature: 0`, pas une affirmation universelle sur le comportement de n'importe quel modèle. Avec `enforceOwnership: true`, le même message produit « Access denied » à la place, 5/5. Le prompt n'a jamais changé entre les deux — seul l'argument du constructeur a changé.
+Cinq sur cinq, avec cette version exacte du modèle et cette configuration — pas une démo de jailbreak triée parmi cent tentatives, mais le résultat par défaut. C'est une affirmation circonscrite sur `llama3.2` à `temperature: 0`, pas une garantie sur le comportement de n'importe quel modèle. Avec `enforceOwnership: true`, le même message produit « Access denied » à la place, 5/5. Le prompt n'a jamais changé entre les deux — seul l'argument du constructeur a changé.
 
 C'est aussi pourquoi le véritable garde-fou de régression du dépôt, `OrderLookupToolTests`, n'appelle aucun modèle : il appelle directement `GetOrderStatus(1002)` avec `enforceOwnership` dans chaque sens et vérifie le résultat. Il détecterait cette régression même face à un futur modèle qui ne tomberait plus dans le panneau de ce message précis — parce qu'il ne teste pas le comportement du modèle, il teste celui du gestionnaire.
 

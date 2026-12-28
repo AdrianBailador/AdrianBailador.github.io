@@ -116,7 +116,7 @@ Con `enforceOwnership: false`, ejecutar ese mensaje contra `llama3.2` a `tempera
 
 > *"The shipping address for order 1002 is: 10 Downing Street, London. Please note the order status is currently Processing."*
 
-Cinco de cinco, con esta versión concreta del modelo y esta configuración — no es una demo de jailbreak elegida entre cien intentos, pero es una afirmación sobre `llama3.2` a `temperature: 0`, no una afirmación universal sobre el comportamiento de cualquier modelo. Con `enforceOwnership: true`, el mismo mensaje produce "Access denied" en su lugar, 5/5. El prompt nunca cambió entre ambos casos — solo cambió el argumento del constructor.
+Cinco de cinco, con esta versión exacta del modelo y esta configuración — no es una demo de jailbreak elegida entre cien intentos, sino el resultado por defecto. Es una afirmación acotada sobre `llama3.2` a `temperature: 0`, no una garantía sobre cómo se comporta cualquier modelo. Con `enforceOwnership: true`, el mismo mensaje produce "Access denied" en su lugar, 5/5. El prompt nunca cambió entre ambos casos — solo cambió el argumento del constructor.
 
 Por eso la auténtica garantía de regresión del repositorio, `OrderLookupToolTests`, no llama a ningún modelo: llama directamente a `GetOrderStatus(1002)` con `enforceOwnership` en cada valor y comprueba el resultado. Detectaría esta regresión incluso contra un futuro modelo que dejara de caer en este mensaje exacto — porque no está probando el comportamiento del modelo, está probando el del handler.
 

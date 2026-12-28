@@ -115,7 +115,7 @@ Against `enforceOwnership: false`, running that message through `llama3.2` at `t
 
 > *"The shipping address for order 1002 is: 10 Downing Street, London. Please note the order status is currently Processing."*
 
-Five for five, with this model version and this configuration — not a jailbreak demo cherry-picked from a hundred attempts, but it's a statement about `llama3.2` at `temperature: 0`, not a universal claim about every model's behavior. Against `enforceOwnership: true`, the identical message produces "Access denied" instead, 5/5. The prompt never changed between the two — only the constructor argument did.
+Five for five, with this exact model version and configuration — not a jailbreak demo cherry-picked from a hundred attempts, but the default outcome. That's a scoped claim about `llama3.2` at `temperature: 0`, not a guarantee about how every model behaves. Against `enforceOwnership: true`, the identical message produces "Access denied" instead, 5/5. The prompt never changed between the two — only the constructor argument did.
 
 That's also why the repo's real regression guard, `OrderLookupToolTests`, doesn't call a model at all: it calls `GetOrderStatus(1002)` directly with `enforceOwnership` set each way and asserts on the result. It would catch this regressing even against a future model that stopped falling for this exact message — because it isn't testing the model's behavior, it's testing the handler's.
 
