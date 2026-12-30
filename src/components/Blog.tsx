@@ -4,6 +4,7 @@ import ArrowCard from "@components/ArrowCard"
 import { cn } from "@lib/utils"
 import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
 import { getUiStrings } from "@i18n/ui"
+import { matchesWithSynonyms } from "@lib/searchSynonyms"
 
 type Props = {
   tags: string[]
@@ -29,12 +30,11 @@ export default function Blog({ data, tags, locale = DEFAULT_LOCALE }: Props) {
         )
       )
 
-      // Filter by search query
-      const searchLower = searchQuery().toLowerCase()
-      const searchMatch = searchLower === "" ||
-        entry.data.title.toLowerCase().includes(searchLower) ||
-        entry.data.summary?.toLowerCase().includes(searchLower) ||
-        entry.data.tags.some((tag: string) => tag.toLowerCase().includes(searchLower))
+      // Filter by search query (synonym-aware: "seguridad" also matches
+      // posts tagged "security", "ia" also matches "ai"/"llm", etc.)
+      const query = searchQuery()
+      const haystack = `${entry.data.title} ${entry.data.summary ?? ""} ${entry.data.tags.join(" ")}`
+      const searchMatch = query === "" || matchesWithSynonyms(haystack, query)
 
       return tagMatch && searchMatch
     })

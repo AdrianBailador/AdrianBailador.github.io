@@ -4,6 +4,7 @@ import Fuse from "fuse.js"
 import ArrowCard from "@components/ArrowCard"
 import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
 import { getUiStrings } from "@i18n/ui"
+import { expandQueryTerms } from "@lib/searchSynonyms"
 
 type Props = {
   data: (CollectionEntry<"blog"> | CollectionEntry<"projects"> | CollectionEntry<"courses">)[]
@@ -20,13 +21,20 @@ export default function Search({data, locale = DEFAULT_LOCALE}: Props) {
     includeMatches: true,
     minMatchCharLength: 2,
     threshold: 0.4,
+    useExtendedSearch: true,
   })
 
   createEffect(() => {
     if (query().length < 2) {
       setResults([])
     } else {
-      setResults(fuse.search(query()).map((result) => result.item))
+      // Expand the query with known synonyms (e.g. "seguridad" -> also
+      // "security", "ia" -> also "ai"/"llm") and OR them together so a
+      // search matches posts that use different wording for the same topic.
+      const extendedQuery = expandQueryTerms(query())
+        .map((term) => `'${term}`)
+        .join(" | ")
+      setResults(fuse.search(extendedQuery).map((result) => result.item))
     }
   })
 
