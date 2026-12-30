@@ -226,46 +226,48 @@ export default function Blog({ data, tags, locale = DEFAULT_LOCALE }: Props) {
         </button>
 
         <div class={cn(
-          "overflow-hidden transition-all duration-300 ease-in-out",
-          isFilterOpen() ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0"
+          "grid transition-all duration-300 ease-in-out",
+          isFilterOpen() ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
         )}>
-          <div class="p-3 bg-black/5 dark:bg-white/5 rounded-lg space-y-3">
-            <Show when={filter().size > 0}>
-              <button
-                onClick={clearAllFilters}
-                class={cn(
-                  "w-full text-sm px-3 py-2 rounded-lg",
-                  "bg-black/10 dark:bg-white/15",
-                  "hover:bg-black/15 hover:dark:bg-white/20",
-                  "transition-colors duration-200",
-                  "font-medium"
-                )}
-              >
-                {strings.clearAllFiltersMobile}
-              </button>
-            </Show>
-            <ul class="flex flex-wrap gap-1.5">
-              <For each={tags}>
-                {(tag) => (
-                  <li>
-                    <button
-                      onClick={() => toggleTag(tag)}
-                      class={cn(
-                        "px-3 py-1.5 rounded-full text-sm",
-                        "whitespace-nowrap",
-                        "flex gap-2 items-center",
-                        "bg-black/5 dark:bg-white/10",
-                        "hover:bg-black/10 hover:dark:bg-white/15",
-                        "transition-colors duration-300 ease-in-out",
-                        filter().has(tag) && "bg-black dark:bg-white text-white dark:text-black font-semibold"
-                      )}
-                    >
-                      {tag}
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
+          <div class="overflow-hidden">
+            <div class="p-3 bg-black/5 dark:bg-white/5 rounded-lg space-y-3 max-h-[50vh] overflow-y-auto">
+              <Show when={filter().size > 0}>
+                <button
+                  onClick={clearAllFilters}
+                  class={cn(
+                    "w-full text-sm px-3 py-2 rounded-lg",
+                    "bg-black/10 dark:bg-white/15",
+                    "hover:bg-black/15 hover:dark:bg-white/20",
+                    "transition-colors duration-200",
+                    "font-medium"
+                  )}
+                >
+                  {strings.clearAllFiltersMobile}
+                </button>
+              </Show>
+              <ul class="flex flex-wrap gap-1.5">
+                <For each={tags}>
+                  {(tag) => (
+                    <li>
+                      <button
+                        onClick={() => toggleTag(tag)}
+                        class={cn(
+                          "px-3 py-1.5 rounded-full text-sm",
+                          "whitespace-nowrap",
+                          "flex gap-2 items-center",
+                          "bg-black/5 dark:bg-white/10",
+                          "hover:bg-black/10 hover:dark:bg-white/15",
+                          "transition-colors duration-300 ease-in-out",
+                          filter().has(tag) && "bg-black dark:bg-white text-white dark:text-black font-semibold"
+                        )}
+                      >
+                        {tag}
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
