@@ -4,7 +4,7 @@ import Fuse from "fuse.js"
 import ArrowCard from "@components/ArrowCard"
 import { DEFAULT_LOCALE, type Locale } from "@lib/i18n"
 import { getUiStrings } from "@i18n/ui"
-import { expandQueryTerms } from "@lib/searchSynonyms"
+import { matchesWithSynonyms } from "@lib/searchSynonyms"
 
 type Props = {
   data: (CollectionEntry<"blog"> | CollectionEntry<"projects"> | CollectionEntry<"courses">)[]
@@ -21,20 +21,33 @@ export default function Search({data, locale = DEFAULT_LOCALE}: Props) {
     includeMatches: true,
     minMatchCharLength: 2,
     threshold: 0.4,
-    useExtendedSearch: true,
   })
 
   createEffect(() => {
     if (query().length < 2) {
       setResults([])
     } else {
-      // Expand the query with known synonyms (e.g. "seguridad" -> also
-      // "security", "ia" -> also "ai"/"llm") and OR them together so a
-      // search matches posts that use different wording for the same topic.
-      const extendedQuery = expandQueryTerms(query())
-        .map((term) => `'${term}`)
-        .join(" | ")
-      setResults(fuse.search(extendedQuery).map((result) => result.item))
+      // Synonym matches first (e.g. "seguridad" also matches posts tagged
+      // "security", "ia" also matches "ai"/"llm"), using whole-word matching
+      // so short synonyms don't match substrings of unrelated words.
+      const synonymMatches = data.filter((entry) => {
+        const haystack = `${entry.data.title} ${entry.data.summary ?? ""} ${entry.data.tags.join(" ")} ${entry.id}`
+        return matchesWithSynonyms(haystack, query())
+      })
+      // Then fuzzy/typo-tolerant matches on the literal query (e.g. "architecure").
+      // Skipped for very short queries (2-3 chars), where edit-distance fuzzy
+      // matching is too permissive and surfaces unrelated results.
+      const fuzzyMatches = query().trim().length >= 4 ? fuse.search(query()).map((result) => result.item) : []
+
+      const seen = new Set<string>()
+      const merged: Props["data"] = []
+      for (const entry of [...synonymMatches, ...fuzzyMatches]) {
+        if (!seen.has(entry.id)) {
+          seen.add(entry.id)
+          merged.push(entry)
+        }
+      }
+      setResults(merged)
     }
   })
 
